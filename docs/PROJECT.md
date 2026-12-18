@@ -1,6 +1,7 @@
 # My Learning Tracker: Project Brief
 
 ## What it is
+A responsive learning tracker website (installable as a PWA later)...
 A learning tracker where the user plans their learning, focuses with a timer,
 and grows a virtual companion that reacts to their consistency and rewards
 progress. The companion earns coins that fund the user's real-life future goals.
