@@ -1,7 +1,143 @@
-import type { CompanionMood, FocusSession } from "@/lib/types"
+import type {
+  CompanionMood,
+  EconomyReward,
+  FocusSession,
+  LevelProgress,
+} from "@/lib/types"
 import { OVERVIEW_TODAY_DATE, getStreakSummary } from "@/lib/overview"
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
+
+export const ECONOMY_RULES = {
+  coinsPerFocusMinute: 1,
+  xpPerFocusMinute: 2,
+  coinsPerCompletedTask: 15,
+  xpPerCompletedTask: 30,
+  coinsPerStreakDay: 10,
+  xpPerStreakDay: 20,
+  xpPerLevel: 250,
+} as const
+
+/**
+ * Calculates coins and XP earned from a completed focus session.
+ */
+export function calculateFocusReward(minutes: number): EconomyReward {
+  const safeMinutes = Math.max(0, Math.floor(minutes))
+  return {
+    coins: safeMinutes * ECONOMY_RULES.coinsPerFocusMinute,
+    xp: safeMinutes * ECONOMY_RULES.xpPerFocusMinute,
+  }
+}
+
+/**
+ * Calculates coins and XP earned from completing a daily planner task.
+ */
+export function calculateTaskCompletionReward(): EconomyReward {
+  return {
+    coins: ECONOMY_RULES.coinsPerCompletedTask,
+    xp: ECONOMY_RULES.xpPerCompletedTask,
+  }
+}
+
+/**
+ * Calculates coins and XP earned for maintaining a study streak.
+ */
+export function calculateStreakReward(streakDays: number): EconomyReward {
+  const safeDays = Math.max(0, Math.floor(streakDays))
+  return {
+    coins: safeDays * ECONOMY_RULES.coinsPerStreakDay,
+    xp: safeDays * ECONOMY_RULES.xpPerStreakDay,
+  }
+}
+
+export function getLevelTitle(level: number): string {
+  if (level >= 15) return "Grand Master"
+  if (level >= 10) return "Master Builder"
+  if (level >= 6) return "Steady Scholar"
+  if (level >= 3) return "Focused Explorer"
+  return "Apprentice"
+}
+
+/**
+ * Derives level number, title, and XP bar progress from total XP.
+ */
+export function getLevelProgress(totalXp: number): LevelProgress {
+  const safeXp = Math.max(0, Math.floor(totalXp))
+  const xpRequired = ECONOMY_RULES.xpPerLevel
+  const level = Math.floor(safeXp / xpRequired) + 1
+  const xpIntoLevel = safeXp % xpRequired
+  const xpToNextLevel = xpRequired - xpIntoLevel
+  const percent = Math.min(100, Math.round((xpIntoLevel / xpRequired) * 100))
+
+  return {
+    level,
+    title: getLevelTitle(level),
+    totalXp: safeXp,
+    xpIntoLevel,
+    xpRequired,
+    xpToNextLevel,
+    percent,
+  }
+}
+
+export interface FutureGoalFormValues {
+  title: string
+  coinTarget: string
+}
+
+export interface FutureGoalFormErrors {
+  title?: string
+  coinTarget?: string
+}
+
+export interface FutureGoalValidationResult {
+  isValid: boolean
+  errors: FutureGoalFormErrors
+  sanitized?: {
+    title: string
+    coinTarget: number
+  }
+}
+
+/**
+ * Validates new Future Goal inputs (title and coin target).
+ */
+export function validateFutureGoalForm(
+  values: FutureGoalFormValues
+): FutureGoalValidationResult {
+  const errors: FutureGoalFormErrors = {}
+  const trimmedTitle = values.title.trim()
+  const trimmedTarget = values.coinTarget.trim()
+
+  if (trimmedTitle.length < 2) {
+    errors.title = "Goal title must be at least 2 characters."
+  } else if (trimmedTitle.length > 60) {
+    errors.title = "Goal title must be 60 characters or fewer."
+  }
+
+  const parsedTarget = Number(trimmedTarget)
+  if (
+    trimmedTarget === "" ||
+    !Number.isInteger(parsedTarget) ||
+    parsedTarget < 50 ||
+    parsedTarget > 50000
+  ) {
+    errors.coinTarget = "Coin target must be a whole number from 50 to 50,000."
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { isValid: false, errors }
+  }
+
+  return {
+    isValid: true,
+    errors: {},
+    sanitized: {
+      title: trimmedTitle,
+      coinTarget: parsedTarget,
+    },
+  }
+}
 
 export interface CompanionMoodInput {
   daysSinceLastStudy: number

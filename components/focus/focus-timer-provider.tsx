@@ -17,6 +17,7 @@ import type {
   Topic,
 } from "@/lib/types"
 import { MOCK_USER_ID } from "@/lib/mock-data"
+import { useEconomy } from "@/components/companion/economy-provider"
 import { playCompletionChime } from "@/lib/focus-sound"
 import {
   DEFAULT_TIMER_DURATIONS,
@@ -63,6 +64,7 @@ export function FocusTimerProvider({
   topics,
   children,
 }: FocusTimerProviderProps) {
+  const { awardFocusSession } = useEconomy()
   const [mode, setMode] = useState<FocusSessionType>("focus")
   const [status, setStatus] = useState<FocusTimerStatus>("idle")
   const [settings, setSettings] = useState<FocusTimerSettings>({
@@ -132,6 +134,9 @@ export function FocusTimerProvider({
 
     setSessions((prev) => [...prev, loggedSession])
 
+    const reward =
+      activeMode === "focus" ? awardFocusSession(plannedMinutes) : null
+
     if (activeSettings.soundEnabled) {
       playCompletionChime()
     }
@@ -151,16 +156,19 @@ export function FocusTimerProvider({
 
     const completedLabel = TIMER_MODE_META[activeMode].label
     const nextLabel = TIMER_MODE_META[nextMode].label
+    const rewardSuffix = reward
+      ? `, +${reward.coins} coins, +${reward.xp} XP`
+      : ""
 
     setStatus("idle")
     setMode(nextMode)
     setRemainingSeconds(activeSettings.durations[nextMode] * 60)
     setLastCompletedMessage(
       activeSettings.autoSwitch
-        ? `${completedLabel} logged (${plannedMinutes}m). Ready for ${nextLabel}.`
-        : `${completedLabel} logged (${plannedMinutes}m).`
+        ? `${completedLabel} logged (${plannedMinutes}m${rewardSuffix}). Ready for ${nextLabel}.`
+        : `${completedLabel} logged (${plannedMinutes}m${rewardSuffix}).`
     )
-  }, [])
+  }, [awardFocusSession])
 
   // Background-safe countdown driven by target wall-clock timestamp.
   useEffect(() => {

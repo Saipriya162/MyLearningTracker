@@ -127,6 +127,10 @@ export interface Achievement {
   description: string
   icon: string
   category: AchievementCategory
+  tier?: string
+  progress?: number
+  target?: number
+  unit?: string
   unlockedAt: string | null
 }
 
@@ -175,4 +179,87 @@ export interface UserProfile {
   displayName: string
   email: string
   avatarConfig: UserAvatarConfig | null
+}
+
+export interface EconomyReward {
+  coins: number
+  xp: number
+}
+
+export interface LevelProgress {
+  level: number
+  title: string
+  totalXp: number
+  xpIntoLevel: number
+  xpRequired: number
+  xpToNextLevel: number
+  percent: number
+}
+
+export type HeatmapIntensity = 0 | 1 | 2 | 3 | 4
+
+export interface HeatmapCell {
+  date: string
+  formattedDate: string
+  minutes: number
+  sessionsCount: number
+  intensity: HeatmapIntensity
+  isFuture: boolean
+}
+
+export interface HeatmapWeek {
+  weekStartDate: string
+  monthLabel: string | null
+  days: HeatmapCell[]
+}
+
+export interface ActivityHeatmapData {
+  weeks: HeatmapWeek[]
+  totalMinutes: number
+  activeDays: number
+}
+
+export interface MonthlyActivityPoint {
+  date: string
+  label: string
+  minutes: number
+  hours: number
+  sessionsCount: number
+}
+
+export interface TopicHoursPoint {
+  topicId: string
+  topicTitle: string
+  category: string
+  minutes: number
+  hours: number
+  percent: number
+}
+
+export interface AnalyticsSummary {
+  totalMinutes: number
+  totalHours: number
+  totalSessions: number
+  averageSessionMinutes: number
+  activeDays: number
+}
+
+export type InsightCategory = "schedule" | "topics" | "habits" | "consistency"
+
+export interface LearningInsight {
+  id: string
+  category: InsightCategory
+  title: string
+  description: string
+  metricLabel: string
+  actionLabel: string
+  actionHref: string
+}
+
+export interface InsightsSummary {
+  bestStudyWindow: string
+  bestWindowMinutes: number
+  neglectedTopicsCount: number
+  breakSessionsCount: number
+  insights: LearningInsight[]
 }

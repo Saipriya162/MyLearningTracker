@@ -1,10 +1,22 @@
-import { PagePlaceholder } from "@/components/layout/page-placeholder"
+import {
+  MOCK_FOCUS_SESSIONS,
+  MOCK_GOALS,
+  MOCK_MILESTONES,
+} from "@/lib/mock-data"
+import { OVERVIEW_TODAY_DATE, getStreakSummary } from "@/lib/overview"
+import { GoalsPageTabs } from "@/components/goals/goals-page-tabs"
 
 export default function GoalsPage() {
+  const streakSummary = getStreakSummary(
+    MOCK_FOCUS_SESSIONS,
+    OVERVIEW_TODAY_DATE
+  )
+
   return (
-    <PagePlaceholder
-      title="Goals & Milestones"
-      description="Set learning targets, break them into milestones, and fund future goals."
+    <GoalsPageTabs
+      initialGoals={MOCK_GOALS}
+      initialMilestones={MOCK_MILESTONES}
+      currentStreakDays={streakSummary.currentStreak}
     />
   )
 }

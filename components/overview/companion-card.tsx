@@ -4,6 +4,7 @@ import Link from "next/link"
 import { ArrowRight, Coins, Play, Sparkles, UserPlus } from "lucide-react"
 import type { Companion, CompanionMood, FutureGoal } from "@/lib/types"
 import { COMPANION_MOOD_COPY } from "@/lib/companion"
+import { useEconomy } from "@/components/companion/economy-provider"
 import { PersonalAvatar } from "@/components/companion/personal-avatar"
 import { useFocusTimer } from "@/components/focus/focus-timer-provider"
 import { useProfile } from "@/components/profile/profile-provider"
@@ -27,15 +28,16 @@ interface CompanionCardProps {
 }
 
 /**
- * Displays the user's finalized personal avatar with mood reactions, or prompts one-time creation.
+ * Displays the user's finalized personal avatar, live level/XP bar, coins, and primary future goal.
  */
 export function CompanionCard({
-  companion,
+  companion: fallbackCompanion,
   mood,
-  futureGoal,
+  futureGoal: fallbackFutureGoal,
 }: CompanionCardProps) {
   const { mode: timerMode, status: timerStatus } = useFocusTimer()
   const { profile, isAvatarFinalized, isHydrated } = useProfile()
+  const { companion: liveCompanion, levelProgress, futureGoals } = useEconomy()
 
   if (!isHydrated) {
     return (
@@ -68,8 +70,8 @@ export function CompanionCard({
         <CardContent className="flex flex-1 flex-col justify-between gap-4 pt-1">
           <div className="rounded-2xl border border-dashed border-border bg-muted/40 p-4">
             <p className="text-sm leading-relaxed text-foreground">
-              Create a custom avatar that looks like you. Once finalized, it
-              stays permanent and reacts to your study streaks and focus breaks.
+              Create your personal avatar once. It stays permanent and tracks
+              your level, coins, and study moods.
             </p>
           </div>
 
@@ -90,19 +92,16 @@ export function CompanionCard({
     timerStatus === "running" && timerMode === "long_break" ? "sleepy" : mood
 
   const moodCopy = COMPANION_MOOD_COPY[effectiveMood]
-  const level = companion?.level ?? 1
-  const xp = companion?.xp ?? 0
-  const coins = companion?.coins ?? 0
-  const xpIntoLevel = xp % 250
-  const xpPercent = Math.min(100, Math.round((xpIntoLevel / 250) * 100))
+  const activeCompanion = liveCompanion ?? fallbackCompanion
+  const primaryGoal = futureGoals[0] ?? fallbackFutureGoal
+  const coins = activeCompanion?.coins ?? 0
   const goalPercent =
-    futureGoal && futureGoal.coinTarget > 0
+    primaryGoal && primaryGoal.coinTarget > 0
       ? Math.min(
           100,
-          Math.round((futureGoal.coinsSaved / futureGoal.coinTarget) * 100)
+          Math.round((primaryGoal.coinsSaved / primaryGoal.coinTarget) * 100)
         )
       : 0
-
   const avatarTitle = profile.avatarConfig.avatarName || profile.displayName
 
   return (
@@ -114,7 +113,9 @@ export function CompanionCard({
           </span>
           <span>{avatarTitle}</span>
         </CardTitle>
-        <CardDescription>Level {level} · Personal avatar</CardDescription>
+        <CardDescription>
+          Level {levelProgress.level} · {levelProgress.title}
+        </CardDescription>
         <CardAction>
           <Badge variant="outline" className={moodCopy.badgeClassName}>
             {moodCopy.label}
@@ -163,10 +164,10 @@ export function CompanionCard({
         <div className="flex items-center justify-between rounded-xl bg-muted/50 px-3.5 py-2.5">
           <div className="text-xs">
             <span className="font-medium text-foreground">
-              {xp.toLocaleString()} XP
+              {levelProgress.totalXp.toLocaleString()} XP
             </span>
             <span className="ml-1.5 text-muted-foreground">
-              ({250 - xpIntoLevel} to Lv. {level + 1})
+              ({levelProgress.xpToNextLevel} to Lv. {levelProgress.level + 1})
             </span>
           </div>
 
@@ -179,19 +180,21 @@ export function CompanionCard({
         <div className="space-y-3">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">Level progress</span>
+              <span className="text-muted-foreground">
+                Level {levelProgress.level} XP
+              </span>
               <span className="font-medium text-foreground tabular-nums">
-                {xpPercent}%
+                {levelProgress.xpIntoLevel}/{levelProgress.xpRequired}
               </span>
             </div>
-            <Progress value={xpPercent} className="gap-0" />
+            <Progress value={levelProgress.percent} className="gap-0" />
           </div>
 
-          {futureGoal && (
+          {primaryGoal && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="truncate text-muted-foreground">
-                  Goal: {futureGoal.title}
+                  Goal: {primaryGoal.title}
                 </span>
                 <span className="shrink-0 font-medium text-foreground tabular-nums">
                   {goalPercent}%

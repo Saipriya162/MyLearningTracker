@@ -14,6 +14,7 @@ import {
   getWeekStartIso,
   shiftWeekIso,
 } from "@/lib/planner"
+import { useEconomy } from "@/components/companion/economy-provider"
 import { FocusTimer } from "@/components/focus/focus-timer"
 import { DailyProgressCard } from "@/components/planner/daily-progress-card"
 import { DeleteTaskDialog } from "@/components/planner/delete-task-dialog"
@@ -41,6 +42,7 @@ export function PlannerWorkspace({
   initialTasks,
   topics,
 }: PlannerWorkspaceProps) {
+  const { awardTaskCompletion } = useEconomy()
   const [tasks, setTasks] = useState<PlannerTask[]>(initialTasks)
   const [selectedDate, setSelectedDate] = useState<string>(PLANNER_TODAY_DATE)
   const [weekStartIso, setWeekStartIso] = useState<string>(() =>
@@ -76,6 +78,10 @@ export function PlannerWorkspace({
   }
 
   function handleToggleDone(taskId: string) {
+    const target = tasks.find((task) => task.id === taskId)
+    if (target && !target.done) {
+      awardTaskCompletion(target.id, target.title)
+    }
     setTasks((prev) =>
       prev.map((task) =>
         task.id === taskId ? { ...task, done: !task.done } : task
