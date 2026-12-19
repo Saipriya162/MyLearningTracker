@@ -131,3 +131,21 @@ export interface Achievement {
   category: AchievementCategory
   unlockedAt: string | null
 }
+
+export interface WeeklyActivityPoint {
+  date: string
+  dayLabel: string
+  minutes: number
+  sessionsCount: number
+}
+
+export interface StreakSummary {
+  currentStreak: number
+  longestStreak: number
+  activeDaysLast30: number
+}
+
+export interface TodayTaskPreview extends PlannerTask {
+  topicTitle: string | null
+  topicCategory: string | null
+}

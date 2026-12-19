@@ -1,10 +1,6 @@
-import { PagePlaceholder } from "@/components/layout/page-placeholder"
+import { MOCK_TOPICS } from "@/lib/mock-data"
+import { LearningWorkspace } from "@/components/learning/learning-workspace"
 
 export default function LearningPage() {
-  return (
-    <PagePlaceholder
-      title="My Learning"
-      description="Organize your study topics, resources, and current progress in one place."
-    />
-  )
+  return <LearningWorkspace initialTopics={MOCK_TOPICS} />
 }
