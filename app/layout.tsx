@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { MOCK_FOCUS_SESSIONS, MOCK_TOPICS } from "@/lib/mock-data";
 import { AppShell } from "@/components/layout/app-shell";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -36,7 +37,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           disableTransitionOnChange
         >
           <TooltipProvider>
-            <AppShell>{children}</AppShell>
+            <AppShell
+              initialSessions={MOCK_FOCUS_SESSIONS}
+              topics={MOCK_TOPICS}
+            >
+              {children}
+            </AppShell>
           </TooltipProvider>
         </ThemeProvider>
       </body>

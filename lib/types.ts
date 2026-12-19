@@ -149,3 +149,13 @@ export interface TodayTaskPreview extends PlannerTask {
   topicTitle: string | null
   topicCategory: string | null
 }
+
+export type FocusTimerStatus = "idle" | "running" | "paused"
+
+export type FocusTimerDurations = Record<FocusSessionType, number>
+
+export interface FocusTimerSettings {
+  durations: FocusTimerDurations
+  autoSwitch: boolean
+  soundEnabled: boolean
+}

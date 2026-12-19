@@ -1,10 +1,11 @@
-import { PagePlaceholder } from "@/components/layout/page-placeholder"
+import { MOCK_PLANNER_TASKS, MOCK_TOPICS } from "@/lib/mock-data"
+import { PlannerWorkspace } from "@/components/planner/planner-workspace"
 
 export default function PlannerPage() {
   return (
-    <PagePlaceholder
-      title="Daily Planner"
-      description="Plan today's study tasks, track focus sessions, and carry over unfinished work."
+    <PlannerWorkspace
+      initialTasks={MOCK_PLANNER_TASKS}
+      topics={MOCK_TOPICS}
     />
   )
 }
