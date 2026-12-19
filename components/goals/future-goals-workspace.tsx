@@ -243,9 +243,9 @@ export function FutureGoalsWorkspace({
           {feedbackMessage && (
             <div
               role="status"
-              className="flex items-center gap-2 rounded-xl border border-accent/30 bg-accent/10 px-3.5 py-2.5 text-xs text-foreground"
+              className="flex items-center gap-2 rounded-xl border border-success/30 bg-success/10 px-3.5 py-2.5 text-xs text-foreground"
             >
-              <CheckCircle2 className="size-4 shrink-0 text-accent" />
+              <CheckCircle2 className="size-4 shrink-0 text-success" />
               <span>{feedbackMessage}</span>
             </div>
           )}
@@ -339,7 +339,7 @@ export function FutureGoalsWorkspace({
                       <Badge
                         variant={isFunded ? "default" : "secondary"}
                         className={cn(
-                          isFunded && "bg-accent text-accent-foreground"
+                          isFunded && "bg-success text-success-foreground"
                         )}
                       >
                         {isFunded ? "Goal funded!" : `${percent}%`}
@@ -428,7 +428,7 @@ export function FutureGoalsWorkspace({
                     <span
                       className={cn(
                         "shrink-0 font-medium tabular-nums",
-                        isPositive ? "text-accent" : "text-muted-foreground"
+                        isPositive ? "text-success" : "text-muted-foreground"
                       )}
                     >
                       {isPositive ? `+${tx.amount}` : tx.amount} coins

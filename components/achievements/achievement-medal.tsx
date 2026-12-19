@@ -46,9 +46,9 @@ const CATEGORY_TONES: Record<
     ribbon: "var(--primary)",
   },
   milestones: {
-    fill: "color-mix(in oklch, var(--accent) 18%, var(--card))",
-    border: "var(--accent)",
-    ribbon: "var(--accent)",
+    fill: "color-mix(in oklch, var(--success) 18%, var(--card))",
+    border: "var(--success)",
+    ribbon: "var(--success)",
   },
   companion: {
     fill: "color-mix(in oklch, var(--primary) 16%, var(--card))",

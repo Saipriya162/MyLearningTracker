@@ -37,7 +37,7 @@ const CATEGORY_META: Record<
   topics: {
     label: "Topics",
     badgeClassName:
-      "bg-streak/15 text-streak-foreground dark:text-streak",
+      "bg-streak/15 text-streak",
   },
   habits: {
     label: "Habits",

@@ -175,7 +175,7 @@ export const COMPANION_MOOD_COPY: Record<CompanionMood, CompanionMoodCopy> = {
   uninterested: {
     label: "Uninterested",
     badgeClassName:
-      "border-streak/40 bg-streak/15 text-streak-foreground dark:text-streak",
+      "border-streak/40 bg-streak/15 text-streak",
     message:
       "Feeling low on motivation? No pressure at all—ease back in with a quick 10-minute session.",
     comebackTask: {

@@ -93,7 +93,7 @@ export function TodayTasksCard({ initialTasks }: TodayTasksCardProps) {
                   )}
                 >
                   {task.done ? (
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-accent" />
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
                   ) : (
                     <Circle className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                   )}

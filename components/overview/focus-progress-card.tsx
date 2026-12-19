@@ -51,7 +51,7 @@ export function FocusProgressCard({
           label={`${minutesToday}m`}
           sublabel={`of ${safeTarget}m`}
           indicatorClassName={
-            minutesToday >= safeTarget ? "stroke-accent" : "stroke-primary"
+            minutesToday >= safeTarget ? "stroke-success" : "stroke-primary"
           }
         />
 

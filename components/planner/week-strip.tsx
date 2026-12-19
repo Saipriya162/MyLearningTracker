@@ -120,7 +120,7 @@ export function WeekStrip({
                       : isSelected
                         ? "bg-primary-foreground"
                         : allDone
-                          ? "bg-accent"
+                          ? "bg-success"
                           : "bg-primary"
                   )}
                 />

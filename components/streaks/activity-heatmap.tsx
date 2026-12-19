@@ -22,11 +22,11 @@ interface ActivityHeatmapProps {
 }
 
 const INTENSITY_CLASSES: Record<HeatmapIntensity, string> = {
-  0: "bg-muted/80 border border-border/50",
-  1: "bg-accent/25 border border-accent/20",
-  2: "bg-accent/50 border border-accent/30",
-  3: "bg-accent/75 border border-accent/40",
-  4: "bg-accent border border-accent/50",
+  0: "bg-muted/70 border border-border/60",
+  1: "bg-primary/20 border border-primary/25",
+  2: "bg-primary/45 border border-primary/35",
+  3: "bg-primary/70 border border-primary/50",
+  4: "bg-primary border border-primary/60",
 }
 
 const WEEKDAY_ROW_LABELS = ["", "Mon", "", "Wed", "", "Fri", ""]
@@ -41,7 +41,7 @@ export function ActivityHeatmap({ data }: ActivityHeatmapProps) {
     <Card className="rounded-2xl p-6 shadow-sm [--card-spacing:0px]">
       <CardHeader className="pb-5">
         <CardTitle className="flex items-center gap-2 text-base font-semibold">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-accent/15 text-accent">
+          <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <Flame className="size-4" />
           </span>
           <span>Study Activity Heatmap</span>

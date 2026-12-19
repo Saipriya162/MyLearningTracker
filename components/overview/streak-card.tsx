@@ -35,7 +35,7 @@ export function StreakCard({ summary }: StreakCardProps) {
         <CardAction>
           <Badge
             variant="secondary"
-            className="bg-streak/15 text-streak-foreground dark:text-streak"
+            className="bg-streak/15 text-streak"
           >
             {hasStreak ? "Active" : "Paused"}
           </Badge>

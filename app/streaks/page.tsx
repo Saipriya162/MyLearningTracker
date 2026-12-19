@@ -52,7 +52,7 @@ export default function StreaksPage() {
             <CardAction>
               <Badge
                 variant="secondary"
-                className="bg-streak/15 text-streak-foreground dark:text-streak"
+                className="bg-streak/15 text-streak"
               >
                 {streakSummary.currentStreak > 0 ? "Active" : "Paused"}
               </Badge>

@@ -21,12 +21,12 @@ export const TOPIC_STATUS_META: Record<TopicStatus, TopicStatusMeta> = {
   },
   completed: {
     label: "Completed",
-    badgeClassName: "bg-accent/15 text-accent",
-    ringClassName: "stroke-accent",
+    badgeClassName: "bg-success/15 text-success",
+    ringClassName: "stroke-success",
   },
   paused: {
     label: "Paused",
-    badgeClassName: "bg-streak/15 text-streak-foreground dark:text-streak",
+    badgeClassName: "bg-streak/15 text-streak",
     ringClassName: "stroke-streak",
   },
   not_started: {

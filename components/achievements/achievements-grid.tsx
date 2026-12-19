@@ -135,7 +135,7 @@ export function AchievementsGrid({ achievements }: AchievementsGridProps) {
                       variant={isUnlocked ? "secondary" : "outline"}
                       className={cn(
                         isUnlocked
-                          ? "bg-accent/15 text-accent"
+                          ? "bg-success/15 text-success"
                           : "text-muted-foreground"
                       )}
                     >

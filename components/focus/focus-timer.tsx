@@ -207,10 +207,10 @@ export function FocusTimer() {
         {lastCompletedMessage && (
           <div
             role="status"
-            className="flex items-center justify-between gap-2 rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-xs text-foreground"
+            className="flex items-center justify-between gap-2 rounded-xl border border-success/30 bg-success/10 px-3 py-2 text-xs text-foreground"
           >
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="size-4 shrink-0 text-accent" />
+              <CheckCircle2 className="size-4 shrink-0 text-success" />
               <span>{lastCompletedMessage}</span>
             </div>
             <button

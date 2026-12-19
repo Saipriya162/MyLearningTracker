@@ -285,9 +285,9 @@ export function SettingsWorkspace() {
             {savedNotice && (
               <div
                 role="status"
-                className="flex items-center gap-2 rounded-xl border border-accent/30 bg-accent/10 px-3.5 py-2.5 text-xs text-foreground"
+                className="flex items-center gap-2 rounded-xl border border-success/30 bg-success/10 px-3.5 py-2.5 text-xs text-foreground"
               >
-                <CheckCircle2 className="size-4 shrink-0 text-accent" />
+                <CheckCircle2 className="size-4 shrink-0 text-success" />
                 <span>{savedNotice}</span>
               </div>
             )}

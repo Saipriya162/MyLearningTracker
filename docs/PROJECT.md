@@ -57,8 +57,9 @@ The companion is the emotional hook: it reacts, encourages, and never shames.
 
 ## Design system
 - Clean, professional, attention-grabbing but NOT crowded
-- Primary: indigo (#6366F1 range); accent: teal; warm amber for streaks;
-  neutral slate backgrounds. Support dark and light with CSS variables.
+- Primary: light blue (`#38BDF8` dark / `#0369A1` light); secondary blue accent;
+  softened amber for streaks, softened green for success, softened red for errors;
+  near-black dark surfaces and clean white/blue-gray light surfaces with CSS variables.
 - Rounded cards 14-20px (`rounded-2xl`), consistent spacing scale (4/8/16/24)
 - Subtle shadows only; no gradients except small accents
 - Beautiful progress rings, GitHub-style heatmap, smooth hover transitions

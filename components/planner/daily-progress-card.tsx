@@ -50,7 +50,7 @@ export function DailyProgressCard({
           indicatorClassName={
             summary.totalTasks > 0 &&
             summary.completedTasks === summary.totalTasks
-              ? "stroke-accent"
+              ? "stroke-success"
               : "stroke-primary"
           }
         />
@@ -58,7 +58,7 @@ export function DailyProgressCard({
         <div className="grid w-full grid-cols-2 gap-3">
           <div className="rounded-xl bg-muted/60 p-3">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <CheckCheck className="size-3.5 text-accent" />
+              <CheckCheck className="size-3.5 text-success" />
               <span>Completed</span>
             </div>
             <p className="mt-1 font-heading text-lg font-semibold text-foreground tabular-nums">

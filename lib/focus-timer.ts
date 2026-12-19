@@ -40,7 +40,7 @@ export const TIMER_MODE_META: Record<FocusSessionType, TimerModeMeta> = {
     shortLabel: "Sleep",
     description: "Restorative break",
     ringClassName: "stroke-streak",
-    badgeClassName: "bg-streak/15 text-streak-foreground dark:text-streak",
+    badgeClassName: "bg-streak/15 text-streak",
   },
 }
 

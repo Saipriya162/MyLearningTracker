@@ -79,7 +79,7 @@ export function PathCard({
                 variant="secondary"
                 className={cn(
                   isComplete
-                    ? "bg-accent/15 text-accent"
+                    ? "bg-success/15 text-success"
                     : "bg-primary/10 text-primary"
                 )}
               >
@@ -99,7 +99,7 @@ export function PathCard({
             strokeWidth={7}
             label={`${progress.percent}%`}
             indicatorClassName={
-              isComplete ? "stroke-accent" : "stroke-primary"
+              isComplete ? "stroke-success" : "stroke-primary"
             }
             className="shrink-0"
           />

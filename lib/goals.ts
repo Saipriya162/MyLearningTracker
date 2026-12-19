@@ -18,11 +18,11 @@ export const GOAL_STATUS_META: Record<GoalStatus, GoalStatusMeta> = {
   },
   completed: {
     label: "Completed",
-    badgeClassName: "bg-accent/15 text-accent",
+    badgeClassName: "bg-success/15 text-success",
   },
   paused: {
     label: "Paused",
-    badgeClassName: "bg-streak/15 text-streak-foreground dark:text-streak",
+    badgeClassName: "bg-streak/15 text-streak",
   },
 }
 

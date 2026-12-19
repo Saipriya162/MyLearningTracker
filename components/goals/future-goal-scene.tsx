@@ -60,7 +60,7 @@ export function FutureGoalScene({ percent, title }: FutureGoalSceneProps) {
           }
           fill={
             isComplete
-              ? "color-mix(in oklch, var(--accent) 16%, transparent)"
+              ? "color-mix(in oklch, var(--success) 16%, transparent)"
               : "color-mix(in oklch, var(--primary) 13%, transparent)"
           }
         />
@@ -161,14 +161,14 @@ export function FutureGoalScene({ percent, title }: FutureGoalSceneProps) {
             width="16"
             height="14"
             rx="3"
-            fill={hasPlant ? "var(--accent)" : "none"}
-            stroke={hasPlant ? "var(--accent)" : "var(--border)"}
+            fill={hasPlant ? "var(--success)" : "none"}
+            stroke={hasPlant ? "var(--success)" : "var(--border)"}
             strokeWidth="1.5"
           />
           <path
             d="M182 78C176 70 175 64 182 62C189 64 188 70 182 78Z"
-            fill={hasPlant ? "var(--accent)" : "none"}
-            stroke={hasPlant ? "var(--accent)" : "var(--border)"}
+            fill={hasPlant ? "var(--success)" : "none"}
+            stroke={hasPlant ? "var(--success)" : "var(--border)"}
             strokeWidth="1.5"
           />
         </g>
@@ -199,7 +199,7 @@ export function FutureGoalScene({ percent, title }: FutureGoalSceneProps) {
                 ? { duration: 0 }
                 : { duration: 0.6, ease: "easeOut" }
             }
-            fill={isComplete ? "var(--accent)" : "var(--streak)"}
+            fill={isComplete ? "var(--success)" : "var(--streak)"}
           />
           <rect
             x="230"
@@ -216,7 +216,7 @@ export function FutureGoalScene({ percent, title }: FutureGoalSceneProps) {
         {isComplete && (
           <g fill="var(--streak)">
             <circle cx="32" cy="30" r="3" />
-            <circle cx="150" cy="24" r="3.5" fill="var(--accent)" />
+            <circle cx="150" cy="24" r="3.5" fill="var(--success)" />
             <circle cx="204" cy="36" r="2.5" />
           </g>
         )}
