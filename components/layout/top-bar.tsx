@@ -3,7 +3,10 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Award, LogOut, Settings, User } from "lucide-react"
+import { getInitials } from "@/lib/avatar"
 import { getActiveNavItem } from "@/lib/navigation"
+import { PersonalAvatar } from "@/components/companion/personal-avatar"
+import { useProfile } from "@/components/profile/profile-provider"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { MobileSheetMenu } from "@/components/layout/mobile-nav"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -24,6 +27,7 @@ import {
 export function TopBar() {
   const pathname = usePathname()
   const activeItem = getActiveNavItem(pathname)
+  const { profile, isAvatarFinalized } = useProfile()
 
   return (
     <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-background/95 px-4 backdrop-blur-sm md:px-8">
@@ -49,11 +53,20 @@ export function TopBar() {
               />
             }
           >
-            <Avatar>
-              <AvatarFallback className="bg-primary/10 font-medium text-primary">
-                AR
-              </AvatarFallback>
-            </Avatar>
+            {isAvatarFinalized && profile.avatarConfig ? (
+              <PersonalAvatar
+                presetId={profile.avatarConfig.presetId}
+                name={profile.displayName}
+                size={34}
+                animated={false}
+              />
+            ) : (
+              <Avatar>
+                <AvatarFallback className="bg-primary/10 font-medium text-primary">
+                  {getInitials(profile.displayName)}
+                </AvatarFallback>
+              </Avatar>
+            )}
           </DropdownMenuTrigger>
 
           <DropdownMenuContent align="end" className="w-56">
@@ -61,10 +74,10 @@ export function TopBar() {
               <DropdownMenuLabel className="py-2 font-normal">
                 <div className="flex flex-col gap-0.5">
                   <span className="text-sm font-medium text-foreground">
-                    Alex Rivera
+                    {profile.displayName}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    alex@learningtracker.app
+                    {profile.email}
                   </span>
                 </div>
               </DropdownMenuLabel>
@@ -77,7 +90,9 @@ export function TopBar() {
               render={<Link href="/profile" />}
             >
               <User className="size-4" />
-              <span>Profile</span>
+              <span>
+                {isAvatarFinalized ? "Profile" : "Create your avatar"}
+              </span>
             </DropdownMenuItem>
             <DropdownMenuItem
               className="min-h-11 gap-2 px-2.5"

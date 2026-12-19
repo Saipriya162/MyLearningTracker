@@ -84,12 +84,10 @@ export interface Milestone {
 }
 
 export type CompanionMood =
-  | "happy"
-  | "energized"
+  | "focused"
   | "sleepy"
-  | "sad"
-  | "unwell"
-  | "celebrating"
+  | "uninterested"
+  | "needs_rest"
 
 export type CompanionSpecies = "owl" | "fox" | "sprout"
 
@@ -158,4 +156,23 @@ export interface FocusTimerSettings {
   durations: FocusTimerDurations
   autoSwitch: boolean
   soundEnabled: boolean
+}
+
+export type AvatarPresetId =
+  | "boy-hoodie"
+  | "boy-glasses"
+  | "girl-sweater"
+  | "girl-headphones"
+
+export interface UserAvatarConfig {
+  presetId: AvatarPresetId
+  avatarName: string
+  finalized: boolean
+}
+
+export interface UserProfile {
+  id: string
+  displayName: string
+  email: string
+  avatarConfig: UserAvatarConfig | null
 }

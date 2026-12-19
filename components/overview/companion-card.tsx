@@ -1,6 +1,12 @@
+"use client"
+
 import Link from "next/link"
-import { ArrowRight, Coins, Sparkles } from "lucide-react"
-import type { Companion, FutureGoal } from "@/lib/types"
+import { ArrowRight, Coins, Play, Sparkles, UserPlus } from "lucide-react"
+import type { Companion, CompanionMood, FutureGoal } from "@/lib/types"
+import { COMPANION_MOOD_COPY } from "@/lib/companion"
+import { PersonalAvatar } from "@/components/companion/personal-avatar"
+import { useFocusTimer } from "@/components/focus/focus-timer-provider"
+import { useProfile } from "@/components/profile/profile-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -12,56 +18,82 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
+import { Skeleton } from "@/components/ui/skeleton"
 
 interface CompanionCardProps {
   companion: Companion | null
+  mood: CompanionMood
   futureGoal: FutureGoal | null
 }
 
-const MOOD_LABELS: Record<Companion["mood"], string> = {
-  happy: "Happy",
-  energized: "Energized",
-  sleepy: "Sleepy",
-  sad: "Needs a visit",
-  unwell: "Low energy",
-  celebrating: "Celebrating",
-}
-
 /**
- * Companion card placeholder showcasing the user's learning companion and future goal savings.
+ * Displays the user's finalized personal avatar with mood reactions, or prompts one-time creation.
  */
-export function CompanionCard({ companion, futureGoal }: CompanionCardProps) {
-  if (!companion) {
+export function CompanionCard({
+  companion,
+  mood,
+  futureGoal,
+}: CompanionCardProps) {
+  const { mode: timerMode, status: timerStatus } = useFocusTimer()
+  const { profile, isAvatarFinalized, isHydrated } = useProfile()
+
+  if (!isHydrated) {
+    return (
+      <Card className="rounded-2xl p-6 shadow-sm [--card-spacing:0px]">
+        <CardHeader className="pb-4">
+          <Skeleton className="h-5 w-36 rounded-md" />
+          <Skeleton className="h-4 w-28 rounded-md" />
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-16 w-full rounded-xl" />
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (!isAvatarFinalized || !profile.avatarConfig) {
     return (
       <Card className="rounded-2xl p-6 shadow-sm [--card-spacing:0px]">
         <CardHeader className="pb-4">
           <CardTitle className="flex items-center gap-2 text-base font-semibold">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-accent/15 text-accent">
-              <Sparkles className="size-4" />
+            <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <UserPlus className="size-4" />
             </span>
-            <span>Learning Companion</span>
+            <span>Your Study Avatar</span>
           </CardTitle>
-          <CardDescription>Companion setup pending</CardDescription>
+          <CardDescription>One-time profile setup</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-1 flex-col justify-between gap-4">
-          <p className="text-sm text-muted-foreground">
-            Your virtual study companion will appear here once initialized.
-          </p>
+
+        <CardContent className="flex flex-1 flex-col justify-between gap-4 pt-1">
+          <div className="rounded-2xl border border-dashed border-border bg-muted/40 p-4">
+            <p className="text-sm leading-relaxed text-foreground">
+              Create a custom avatar that looks like you. Once finalized, it
+              stays permanent and reacts to your study streaks and focus breaks.
+            </p>
+          </div>
+
           <Button
             nativeButton={false}
-            variant="outline"
-            className="min-h-11 w-full rounded-xl"
+            className="min-h-11 w-full gap-2 rounded-xl"
             render={<Link href="/profile" />}
           >
-            <span>Set up companion</span>
-            <ArrowRight className="size-4" />
+            <Sparkles className="size-4" />
+            <span>Create your avatar</span>
           </Button>
         </CardContent>
       </Card>
     )
   }
 
-  const xpIntoLevel = companion.xp % 250
+  const effectiveMood: CompanionMood =
+    timerStatus === "running" && timerMode === "long_break" ? "sleepy" : mood
+
+  const moodCopy = COMPANION_MOOD_COPY[effectiveMood]
+  const level = companion?.level ?? 1
+  const xp = companion?.xp ?? 0
+  const coins = companion?.coins ?? 0
+  const xpIntoLevel = xp % 250
   const xpPercent = Math.min(100, Math.round((xpIntoLevel / 250) * 100))
   const goalPercent =
     futureGoal && futureGoal.coinTarget > 0
@@ -71,47 +103,76 @@ export function CompanionCard({ companion, futureGoal }: CompanionCardProps) {
         )
       : 0
 
+  const avatarTitle = profile.avatarConfig.avatarName || profile.displayName
+
   return (
     <Card className="rounded-2xl p-6 shadow-sm [--card-spacing:0px]">
-      <CardHeader className="pb-5">
+      <CardHeader className="pb-4">
         <CardTitle className="flex items-center gap-2 text-base font-semibold">
           <span className="flex size-8 items-center justify-center rounded-lg bg-accent/15 text-accent">
             <Sparkles className="size-4" />
           </span>
-          <span>{companion.name}</span>
+          <span>{avatarTitle}</span>
         </CardTitle>
-        <CardDescription className="capitalize">
-          Level {companion.level} {companion.species} · Companion preview
-        </CardDescription>
+        <CardDescription>Level {level} · Personal avatar</CardDescription>
         <CardAction>
-          <Badge variant="outline" className="border-accent/40 text-accent">
-            {MOOD_LABELS[companion.mood]}
+          <Badge variant="outline" className={moodCopy.badgeClassName}>
+            {moodCopy.label}
           </Badge>
         </CardAction>
       </CardHeader>
 
-      <CardContent className="flex flex-1 flex-col justify-between gap-5 pt-1">
-        <div className="flex items-center justify-between rounded-xl bg-muted/60 p-3.5">
-          <div className="flex items-center gap-3">
-            <div
-              aria-hidden="true"
-              className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 font-heading text-lg font-semibold text-primary"
+      <CardContent className="flex flex-1 flex-col justify-between gap-4 pt-1">
+        <div className="flex items-center gap-3.5">
+          <PersonalAvatar
+            presetId={profile.avatarConfig.presetId}
+            mood={effectiveMood}
+            name={avatarTitle}
+            size={84}
+          />
+
+          <div className="min-w-0 flex-1 rounded-2xl border border-border/80 bg-muted/60 px-3.5 py-2.5">
+            <p className="text-xs leading-relaxed text-foreground sm:text-sm">
+              {moodCopy.message}
+            </p>
+          </div>
+        </div>
+
+        {effectiveMood === "uninterested" && moodCopy.comebackTask && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-streak/30 bg-streak/10 px-3.5 py-2.5">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-medium text-foreground">
+                {moodCopy.comebackTask.title}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                {moodCopy.comebackTask.minutes} min · gentle restart
+              </p>
+            </div>
+            <Button
+              nativeButton={false}
+              size="sm"
+              className="min-h-11 shrink-0 gap-1.5 rounded-xl px-3"
+              render={<Link href="/planner" />}
             >
-              {companion.name.slice(0, 1)}
-            </div>
-            <div className="space-y-0.5">
-              <p className="text-sm font-medium text-foreground">
-                {companion.xp.toLocaleString()} XP
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {250 - xpIntoLevel} XP to Lv. {companion.level + 1}
-              </p>
-            </div>
+              <Play className="size-3.5" />
+              <span>Start</span>
+            </Button>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between rounded-xl bg-muted/50 px-3.5 py-2.5">
+          <div className="text-xs">
+            <span className="font-medium text-foreground">
+              {xp.toLocaleString()} XP
+            </span>
+            <span className="ml-1.5 text-muted-foreground">
+              ({250 - xpIntoLevel} to Lv. {level + 1})
+            </span>
           </div>
 
-          <div className="flex items-center gap-1.5 rounded-lg bg-background px-2.5 py-1.5 text-sm font-medium text-foreground shadow-xs">
-            <Coins className="size-4 text-streak" />
-            <span className="tabular-nums">{companion.coins}</span>
+          <div className="flex items-center gap-1.5 rounded-lg bg-background px-2.5 py-1 text-xs font-medium text-foreground shadow-xs">
+            <Coins className="size-3.5 text-streak" />
+            <span className="tabular-nums">{coins}</span>
           </div>
         </div>
 

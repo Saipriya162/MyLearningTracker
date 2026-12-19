@@ -8,7 +8,12 @@ import {
   MOCK_TOPICS,
 } from "@/lib/mock-data"
 import {
+  getCompanionMood,
+  getCompanionMoodInputFromData,
+} from "@/lib/companion"
+import {
   DAILY_FOCUS_TARGET_MINUTES,
+  OVERVIEW_TODAY_DATE,
   getPrimaryFutureGoal,
   getStreakSummary,
   getTodayFocusMinutes,
@@ -28,6 +33,9 @@ export default function OverviewPage() {
   const weeklySeries = getWeeklyFocusSeries(MOCK_FOCUS_SESSIONS)
   const todayTasks = getTodayTasksPreview(MOCK_PLANNER_TASKS, MOCK_TOPICS)
   const primaryFutureGoal = getPrimaryFutureGoal(MOCK_FUTURE_GOALS)
+  const companionMood = getCompanionMood(
+    getCompanionMoodInputFromData(MOCK_FOCUS_SESSIONS, OVERVIEW_TODAY_DATE)
+  )
 
   return (
     <div className="space-y-8">
@@ -37,7 +45,7 @@ export default function OverviewPage() {
             Welcome back, Alex
           </h1>
           <p className="text-sm text-muted-foreground md:text-base">
-            Friday, Dec 18 · Keep your momentum going with {MOCK_COMPANION.name}.
+            Friday, Dec 18 · Keep your study momentum going today.
           </p>
         </div>
 
@@ -63,6 +71,7 @@ export default function OverviewPage() {
         <div className="md:col-span-2 lg:col-span-1">
           <CompanionCard
             companion={MOCK_COMPANION}
+            mood={companionMood}
             futureGoal={primaryFutureGoal}
           />
         </div>

@@ -392,7 +392,7 @@ export const MOCK_COMPANION: Companion = {
   species: "owl",
   level: 7,
   xp: 1420,
-  mood: "energized",
+  mood: "focused",
   coins: 485,
   lastActive: "2026-12-18T14:20:00Z",
 }
