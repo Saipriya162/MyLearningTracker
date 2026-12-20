@@ -17,7 +17,7 @@ interface StreakCardProps {
 }
 
 /**
- * Displays current and longest study streaks using the amber --streak theme token.
+ * Displays current and longest study streaks using the blue --streak theme token.
  */
 export function StreakCard({ summary }: StreakCardProps) {
   const hasStreak = summary.currentStreak > 0

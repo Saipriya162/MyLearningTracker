@@ -22,12 +22,14 @@ interface ActivityHeatmapProps {
 }
 
 const INTENSITY_CLASSES: Record<HeatmapIntensity, string> = {
-  0: "bg-muted/70 border border-border/60",
-  1: "bg-primary/20 border border-primary/25",
-  2: "bg-primary/45 border border-primary/35",
-  3: "bg-primary/70 border border-primary/50",
-  4: "bg-primary border border-primary/60",
+  0: "bg-heat-0",
+  1: "bg-heat-1",
+  2: "bg-heat-2",
+  3: "bg-heat-3",
+  4: "bg-heat-3",
 }
+
+const LEGEND_LEVELS: HeatmapIntensity[] = [0, 1, 2, 3]
 
 const WEEKDAY_ROW_LABELS = ["", "Mon", "", "Wed", "", "Fri", ""]
 
@@ -54,11 +56,11 @@ export function ActivityHeatmap({ data }: ActivityHeatmapProps) {
         <CardAction>
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <span>Less</span>
-            {([0, 1, 2, 3, 4] as HeatmapIntensity[]).map((level) => (
+            {LEGEND_LEVELS.map((level) => (
               <span
                 key={level}
                 aria-hidden="true"
-                className={cn("size-3 rounded-[3px]", INTENSITY_CLASSES[level])}
+                className={cn("size-3 rounded-[4px]", INTENSITY_CLASSES[level])}
               />
             ))}
             <span>More</span>
@@ -132,7 +134,7 @@ export function ActivityHeatmap({ data }: ActivityHeatmapProps) {
                                   type="button"
                                   aria-label={label}
                                   className={cn(
-                                    "size-4 rounded-[4px] transition-transform duration-150 hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-5",
+                                    "size-4 rounded-[6px] transition-transform duration-150 hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-5",
                                     INTENSITY_CLASSES[day.intensity]
                                   )}
                                 />

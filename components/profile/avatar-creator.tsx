@@ -7,6 +7,7 @@ import { cn } from "cn"
 import type { AvatarPresetId, CompanionMood } from "@/lib/types"
 import {
   AVATAR_PRESET_IDS,
+  COMPANION_MOODS,
   validateDisplayName,
   validateOptionalAvatarName,
 } from "@/lib/avatar"
@@ -33,13 +34,6 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
-
-const MOOD_PREVIEW_ORDER: CompanionMood[] = [
-  "focused",
-  "sleepy",
-  "uninterested",
-  "needs_rest",
-]
 
 /**
  * Clean avatar picker (without gender or preset names) with optional custom avatar name and one-time lock.
@@ -124,7 +118,7 @@ export function AvatarCreator() {
               Preview expressions
             </p>
             <div className="flex flex-wrap gap-2">
-              {MOOD_PREVIEW_ORDER.map((moodOption) => (
+              {COMPANION_MOODS.map((moodOption) => (
                 <button
                   key={moodOption}
                   type="button"
@@ -209,7 +203,7 @@ export function AvatarCreator() {
               Preview mood states
             </span>
             <div className="grid grid-cols-2 gap-2">
-              {MOOD_PREVIEW_ORDER.map((moodOption) => (
+              {COMPANION_MOODS.map((moodOption) => (
                 <button
                   key={moodOption}
                   type="button"

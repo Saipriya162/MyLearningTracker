@@ -15,33 +15,38 @@ export const AVATAR_PRESET_IDS: AvatarPresetId[] = [
   "girl-headphones",
 ]
 
+export const COMPANION_MOODS: readonly CompanionMood[] = [
+  "focused",
+  "sleepy",
+  "uninterested",
+  "needs_rest",
+]
+
 const VALID_PRESET_IDS = new Set<string>(AVATAR_PRESET_IDS)
 
+const MOOD_IMAGE_FILES: Record<CompanionMood, string> = {
+  focused: "happy.jpg",
+  sleepy: "sleepy.jpg",
+  uninterested: "sad.jpg",
+  needs_rest: "unwell.jpg",
+}
+
+function buildAvatarMoodMap(
+  presetId: AvatarPresetId
+): Record<CompanionMood, string> {
+  return {
+    focused: `/avatars/${presetId}/${MOOD_IMAGE_FILES.focused}`,
+    sleepy: `/avatars/${presetId}/${MOOD_IMAGE_FILES.sleepy}`,
+    uninterested: `/avatars/${presetId}/${MOOD_IMAGE_FILES.uninterested}`,
+    needs_rest: `/avatars/${presetId}/${MOOD_IMAGE_FILES.needs_rest}`,
+  }
+}
+
 const AVATAR_IMAGE_MAP: Record<AvatarPresetId, Record<CompanionMood, string>> = {
-  "boy-hoodie": {
-    focused: "/avatars/boy-hoodie/happy.jpg",
-    sleepy: "/avatars/boy-hoodie/sleepy.jpg",
-    uninterested: "/avatars/boy-hoodie/sad.jpg",
-    needs_rest: "/avatars/boy-hoodie/unwell.jpg",
-  },
-  "boy-glasses": {
-    focused: "/avatars/boy-glasses/happy.jpg",
-    sleepy: "/avatars/boy-glasses/sleepy.jpg",
-    uninterested: "/avatars/boy-glasses/sad.jpg",
-    needs_rest: "/avatars/boy-glasses/sleepy.jpg",
-  },
-  "girl-sweater": {
-    focused: "/avatars/girl-sweater/happy.jpg",
-    sleepy: "/avatars/girl-sweater/happy.jpg",
-    uninterested: "/avatars/girl-sweater/happy.jpg",
-    needs_rest: "/avatars/girl-sweater/happy.jpg",
-  },
-  "girl-headphones": {
-    focused: "/avatars/girl-headphones/happy.jpg",
-    sleepy: "/avatars/girl-headphones/happy.jpg",
-    uninterested: "/avatars/girl-headphones/happy.jpg",
-    needs_rest: "/avatars/girl-headphones/happy.jpg",
-  },
+  "boy-hoodie": buildAvatarMoodMap("boy-hoodie"),
+  "boy-glasses": buildAvatarMoodMap("boy-glasses"),
+  "girl-sweater": buildAvatarMoodMap("girl-sweater"),
+  "girl-headphones": buildAvatarMoodMap("girl-headphones"),
 }
 
 export function getAvatarImagePath(

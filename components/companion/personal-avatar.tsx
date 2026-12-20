@@ -15,6 +15,16 @@ interface PersonalAvatarProps {
   className?: string
 }
 
+const MOOD_MOTION_CONFIG: Record<
+  CompanionMood,
+  { y: number[]; duration: number }
+> = {
+  focused: { y: [0, -3, 0], duration: 3 },
+  sleepy: { y: [0, -1.5, 0], duration: 3.8 },
+  uninterested: { y: [0, -2, 0], duration: 3.8 },
+  needs_rest: { y: [0, -1.5, 0], duration: 3.8 },
+}
+
 /**
  * Displays the user's chosen chibi avatar portrait with subtle reduced-motion-safe animation.
  */
@@ -28,19 +38,14 @@ export function PersonalAvatar({
 }: PersonalAvatarProps) {
   const shouldReduceMotion = useReducedMotion()
   const enableMotion = animated && !shouldReduceMotion
+  const motionConfig = MOOD_MOTION_CONFIG[mood]
 
-  const floatAnimation = !enableMotion
-    ? undefined
-    : mood === "focused"
-      ? { y: [0, -3, 0] }
-      : mood === "sleepy" || mood === "needs_rest"
-        ? { y: [0, -1.5, 0] }
-        : { y: [0, -2, 0] }
+  const floatAnimation = enableMotion ? { y: motionConfig.y } : undefined
 
   const floatTransition = !enableMotion
     ? { duration: 0 }
     : {
-        duration: mood === "focused" ? 3 : 3.8,
+        duration: motionConfig.duration,
         repeat: Infinity,
         ease: "easeInOut" as const,
       }
