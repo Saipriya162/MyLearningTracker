@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useState } from "react"
+import { AlertCircle, Loader2 } from "lucide-react"
 import { cn } from "cn"
 import type { PlannerTask, Topic } from "@/lib/types"
 import {
@@ -28,7 +29,10 @@ interface TaskFormDialogProps {
   defaultDate: string
   topics: Topic[]
   onOpenChange: (open: boolean) => void
-  onSave: (data: SanitizedTaskInput, existingTaskId?: string) => void
+  onSave: (
+    data: SanitizedTaskInput,
+    existingTaskId?: string
+  ) => Promise<string | null>
 }
 
 interface TaskFormBodyProps {
@@ -36,7 +40,10 @@ interface TaskFormBodyProps {
   defaultDate: string
   topics: Topic[]
   onClose: () => void
-  onSave: (data: SanitizedTaskInput, existingTaskId?: string) => void
+  onSave: (
+    data: SanitizedTaskInput,
+    existingTaskId?: string
+  ) => Promise<string | null>
 }
 
 const MINUTE_PRESETS = [25, 30, 45, 60]
@@ -74,17 +81,31 @@ function TaskFormBody({
     getInitialValues(task, defaultDate)
   )
   const [errors, setErrors] = useState<TaskFormErrors>({})
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isSaving) return
+
     const result = validatePlannerTaskForm(values)
     if (!result.isValid || !result.sanitized) {
       setErrors(result.errors)
       return
     }
 
-    onSave(result.sanitized, task?.id)
-    onClose()
+    setSubmitError(null)
+    setIsSaving(true)
+    try {
+      const error = await onSave(result.sanitized, task?.id)
+      if (error) {
+        setSubmitError(error)
+        return
+      }
+      onClose()
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   return (
@@ -99,6 +120,16 @@ function TaskFormBody({
       </DialogHeader>
 
       <div className="space-y-4">
+        {submitError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <span>{submitError}</span>
+          </div>
+        )}
+
         <div className="space-y-1.5">
           <label
             htmlFor="planner-task-title"
@@ -250,13 +281,27 @@ function TaskFormBody({
         <Button
           type="button"
           variant="outline"
+          disabled={isSaving}
           onClick={onClose}
           className="min-h-11 rounded-xl px-4"
         >
           Cancel
         </Button>
-        <Button type="submit" className="min-h-11 rounded-xl px-4">
-          {isEditing ? "Save changes" : "Add task"}
+        <Button
+          type="submit"
+          disabled={isSaving}
+          className="min-h-11 gap-2 rounded-xl px-4"
+        >
+          {isSaving && <Loader2 className="size-4 animate-spin" />}
+          <span>
+            {isSaving
+              ? isEditing
+                ? "Saving..."
+                : "Adding..."
+              : isEditing
+                ? "Save changes"
+                : "Add task"}
+          </span>
         </Button>
       </DialogFooter>
     </form>

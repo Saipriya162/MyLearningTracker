@@ -1,7 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { BookOpen, Plus } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { AlertCircle, BookOpen, Plus, RefreshCw } from "lucide-react"
 import type { Topic } from "@/lib/types"
 import {
   TOPIC_STATUS_META,
@@ -9,7 +10,11 @@ import {
   type SanitizedTopicInput,
   type TopicFilterValue,
 } from "@/lib/learning"
-import { MOCK_USER_ID } from "@/lib/mock-data"
+import {
+  createTopicAction,
+  deleteTopicAction,
+  updateTopicAction,
+} from "@/app/learning/actions"
 import { DeleteTopicDialog } from "@/components/learning/delete-topic-dialog"
 import { TopicCard } from "@/components/learning/topic-card"
 import { TopicFormDialog } from "@/components/learning/topic-form-dialog"
@@ -19,6 +24,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 interface LearningWorkspaceProps {
   initialTopics: Topic[]
+  initialError?: string | null
 }
 
 const FILTER_OPTIONS: TopicFilterValue[] = ["all", ...TOPIC_STATUS_ORDER]
@@ -33,7 +39,11 @@ function isTopicFilterValue(value: unknown): value is TopicFilterValue {
 /**
  * Interactive My Learning workspace with status filter tabs and Add/Edit/Delete topic dialogs.
  */
-export function LearningWorkspace({ initialTopics }: LearningWorkspaceProps) {
+export function LearningWorkspace({
+  initialTopics,
+  initialError = null,
+}: LearningWorkspaceProps) {
+  const router = useRouter()
   const [topics, setTopics] = useState<Topic[]>(initialTopics)
   const [activeFilter, setActiveFilter] = useState<TopicFilterValue>("all")
 
@@ -64,42 +74,40 @@ export function LearningWorkspace({ initialTopics }: LearningWorkspaceProps) {
     setFormOpen(true)
   }
 
-  function handleSaveTopic(
+  async function handleSaveTopic(
     data: SanitizedTopicInput,
     existingTopicId?: string
-  ) {
+  ): Promise<string | null> {
     if (existingTopicId) {
+      const result = await updateTopicAction(existingTopicId, data)
+      if (result.error || !result.data) {
+        return result.error ?? "Could not update this topic. Please try again."
+      }
+      const updated = result.data
       setTopics((prev) =>
-        prev.map((topic) =>
-          topic.id === existingTopicId
-            ? {
-                ...topic,
-                title: data.title,
-                category: data.category,
-                status: data.status,
-                progress: data.progress,
-              }
-            : topic
-        )
+        prev.map((topic) => (topic.id === existingTopicId ? updated : topic))
       )
-      return
+      return null
     }
 
-    const newTopic: Topic = {
-      id: `topic-${Date.now()}`,
-      userId: MOCK_USER_ID,
-      title: data.title,
-      category: data.category,
-      status: data.status,
-      progress: data.progress,
-      createdAt: new Date().toISOString(),
+    const result = await createTopicAction(data)
+    if (result.error || !result.data) {
+      return result.error ?? "Could not create this topic. Please try again."
     }
 
-    setTopics((prev) => [newTopic, ...prev])
+    const created = result.data
+    setTopics((prev) => [created, ...prev])
+    return null
   }
 
-  function handleConfirmDelete(topicId: string) {
+  async function handleConfirmDelete(topicId: string): Promise<string | null> {
+    const result = await deleteTopicAction(topicId)
+    if (result.error) {
+      return result.error
+    }
+
     setTopics((prev) => prev.filter((topic) => topic.id !== topicId))
+    return null
   }
 
   return (
@@ -154,7 +162,33 @@ export function LearningWorkspace({ initialTopics }: LearningWorkspaceProps) {
         </TabsList>
       </Tabs>
 
-      {filteredTopics.length === 0 ? (
+      {initialError && topics.length === 0 ? (
+        <Card className="rounded-2xl p-6 shadow-sm [--card-spacing:0px]">
+          <CardContent className="flex flex-col items-center justify-center gap-4 py-10 text-center">
+            <span className="flex size-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+              <AlertCircle className="size-6" />
+            </span>
+
+            <div className="space-y-1">
+              <h2 className="font-heading text-lg font-semibold text-foreground">
+                Could not load your topics
+              </h2>
+              <p className="max-w-md text-sm text-muted-foreground">
+                {initialError}
+              </p>
+            </div>
+
+            <Button
+              type="button"
+              onClick={() => router.refresh()}
+              className="min-h-11 gap-2 rounded-xl px-4"
+            >
+              <RefreshCw className="size-4" />
+              <span>Try again</span>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : filteredTopics.length === 0 ? (
         <Card className="rounded-2xl p-6 shadow-sm [--card-spacing:0px]">
           <CardContent className="flex flex-col items-center justify-center gap-4 py-10 text-center">
             <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">

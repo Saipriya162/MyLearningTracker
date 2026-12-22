@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Suspense, useState } from "react"
+import { usePathname } from "next/navigation"
 import type {
   CoinTransaction,
   Companion,
@@ -19,25 +20,36 @@ import { MobileBottomNav } from "@/components/layout/mobile-nav"
 
 interface AppShellProps {
   children: React.ReactNode
-  initialSessions: FocusSession[]
-  topics: Topic[]
-  initialCompanion: Companion
-  initialFutureGoals: FutureGoal[]
-  initialTransactions: CoinTransaction[]
+  initialSessions?: FocusSession[]
+  topics?: Topic[]
+  initialCompanion?: Companion
+  initialFutureGoals?: FutureGoal[]
+  initialTransactions?: CoinTransaction[]
 }
 
-/**
- * Shared responsive application shell combining navigation, profile, economy, and focus timer.
- */
-export function AppShell({
+function isStandaloneRoute(pathname: string): boolean {
+  return (
+    pathname === "/login" ||
+    pathname === "/signup" ||
+    pathname === "/offline" ||
+    pathname.startsWith("/auth/")
+  )
+}
+
+function AppShellInner({
   children,
-  initialSessions,
-  topics,
+  initialSessions = [],
+  topics = [],
   initialCompanion,
-  initialFutureGoals,
-  initialTransactions,
+  initialFutureGoals = [],
+  initialTransactions = [],
 }: AppShellProps) {
+  const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
+
+  if (isStandaloneRoute(pathname)) {
+    return <>{children}</>
+  }
 
   return (
     <ProfileProvider>
@@ -83,5 +95,21 @@ export function AppShell({
         </FocusTimerProvider>
       </EconomyProvider>
     </ProfileProvider>
+  )
+}
+
+/**
+ * Shared responsive application shell combining navigation, profile, economy, and focus timer.
+ * Auth routes (`/login`, `/signup`, `/auth/*`) render cleanly without the dashboard chrome.
+ */
+export function AppShell(props: AppShellProps) {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-background text-foreground" />
+      }
+    >
+      <AppShellInner {...props} />
+    </Suspense>
   )
 }

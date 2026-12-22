@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useState } from "react"
+import { AlertCircle, Loader2 } from "lucide-react"
 import { cn } from "cn"
 import {
   type FutureGoalFormErrors,
@@ -23,7 +24,7 @@ interface FutureGoalDialogProps {
   open: boolean
   sessionKey: number
   onOpenChange: (open: boolean) => void
-  onCreate: (title: string, coinTarget: number) => void
+  onCreate: (title: string, coinTarget: number) => Promise<string | null>
 }
 
 const TARGET_PRESETS = [500, 1000, 2500, 5000]
@@ -33,24 +34,41 @@ function FutureGoalFormBody({
   onCreate,
 }: {
   onClose: () => void
-  onCreate: (title: string, coinTarget: number) => void
+  onCreate: (title: string, coinTarget: number) => Promise<string | null>
 }) {
   const [values, setValues] = useState<FutureGoalFormValues>({
     title: "",
     coinTarget: "1000",
   })
   const [errors, setErrors] = useState<FutureGoalFormErrors>({})
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isSaving) return
+
     const validation = validateFutureGoalForm(values)
     if (!validation.isValid || !validation.sanitized) {
       setErrors(validation.errors)
       return
     }
 
-    onCreate(validation.sanitized.title, validation.sanitized.coinTarget)
-    onClose()
+    setSubmitError(null)
+    setIsSaving(true)
+    try {
+      const error = await onCreate(
+        validation.sanitized.title,
+        validation.sanitized.coinTarget
+      )
+      if (error) {
+        setSubmitError(error)
+        return
+      }
+      onClose()
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   return (
@@ -64,6 +82,16 @@ function FutureGoalFormBody({
       </DialogHeader>
 
       <div className="space-y-4">
+        {submitError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <span>{submitError}</span>
+          </div>
+        )}
+
         <div className="space-y-1.5">
           <label
             htmlFor="future-goal-title"
@@ -150,13 +178,19 @@ function FutureGoalFormBody({
         <Button
           type="button"
           variant="outline"
+          disabled={isSaving}
           onClick={onClose}
           className="min-h-11 rounded-xl px-4"
         >
           Cancel
         </Button>
-        <Button type="submit" className="min-h-11 rounded-xl px-4">
-          Create goal
+        <Button
+          type="submit"
+          disabled={isSaving}
+          className="min-h-11 gap-2 rounded-xl px-4"
+        >
+          {isSaving && <Loader2 className="size-4 animate-spin" />}
+          <span>{isSaving ? "Creating..." : "Create goal"}</span>
         </Button>
       </DialogFooter>
     </form>

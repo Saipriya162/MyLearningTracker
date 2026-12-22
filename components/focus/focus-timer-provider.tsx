@@ -16,7 +16,10 @@ import type {
   FocusTimerStatus,
   Topic,
 } from "@/lib/types"
-import { MOCK_USER_ID } from "@/lib/mock-data"
+import {
+  loadFocusTimerDataAction,
+  logFocusSessionAction,
+} from "@/app/focus/actions"
 import { useEconomy } from "@/components/companion/economy-provider"
 import { playCompletionChime } from "@/lib/focus-sound"
 import {
@@ -38,6 +41,9 @@ interface FocusTimerContextValue {
   completedFocusCount: number
   sessions: FocusSession[]
   topics: Topic[]
+  isLoadingSessions: boolean
+  sessionsError: string | null
+  saveError: string | null
   lastCompletedMessage: string | null
   start: () => void
   pause: () => void
@@ -45,7 +51,9 @@ interface FocusTimerContextValue {
   selectMode: (nextMode: FocusSessionType) => void
   setSelectedTopicId: (topicId: string | null) => void
   updateSettings: (nextSettings: FocusTimerSettings) => void
+  retryLoadSessions: () => void
   dismissCompletedMessage: () => void
+  dismissSaveError: () => void
 }
 
 const FocusTimerContext = createContext<FocusTimerContextValue | null>(null)
@@ -61,7 +69,7 @@ interface FocusTimerProviderProps {
  */
 export function FocusTimerProvider({
   initialSessions,
-  topics,
+  topics: initialTopics,
   children,
 }: FocusTimerProviderProps) {
   const { awardFocusSession } = useEconomy()
@@ -75,11 +83,17 @@ export function FocusTimerProvider({
   const [remainingSeconds, setRemainingSeconds] = useState<number>(
     DEFAULT_TIMER_DURATIONS.focus * 60
   )
+  const [topics, setTopics] = useState<Topic[]>(initialTopics)
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(
-    topics[0]?.id ?? null
+    initialTopics[0]?.id ?? null
   )
   const [completedFocusCount, setCompletedFocusCount] = useState<number>(0)
   const [sessions, setSessions] = useState<FocusSession[]>(initialSessions)
+  const [isLoadingSessions, setIsLoadingSessions] = useState<boolean>(
+    initialSessions.length === 0
+  )
+  const [sessionsError, setSessionsError] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [lastCompletedMessage, setLastCompletedMessage] = useState<
     string | null
   >(null)
@@ -109,6 +123,52 @@ export function FocusTimerProvider({
     completedFocusCountRef.current = completedFocusCount
   }, [completedFocusCount])
 
+  useEffect(() => {
+    let active = true
+
+    loadFocusTimerDataAction()
+      .then((result) => {
+        if (!active) return
+        setSessions(result.sessions)
+        setTopics(result.topics)
+        setSessionsError(result.error)
+      })
+      .catch(() => {
+        if (!active) return
+        setSessionsError(
+          "Could not load your focus sessions right now. Please try again."
+        )
+      })
+      .finally(() => {
+        if (!active) return
+        setIsLoadingSessions(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const retryLoadSessions = useCallback(() => {
+    setIsLoadingSessions(true)
+    setSessionsError(null)
+
+    loadFocusTimerDataAction()
+      .then((result) => {
+        setSessions(result.sessions)
+        setTopics(result.topics)
+        setSessionsError(result.error)
+      })
+      .catch(() => {
+        setSessionsError(
+          "Could not load your focus sessions right now. Please try again."
+        )
+      })
+      .finally(() => {
+        setIsLoadingSessions(false)
+      })
+  }, [])
+
   const completeCurrentSession = useCallback(() => {
     if (completingRef.current) return
     completingRef.current = true
@@ -121,21 +181,8 @@ export function FocusTimerProvider({
     const startedAtIso = new Date(
       startedAtMsRef.current ?? nowMs - plannedMinutes * 60 * 1000
     ).toISOString()
+    const topicId = activeMode === "focus" ? selectedTopicIdRef.current : null
     startedAtMsRef.current = null
-
-    const loggedSession: FocusSession = {
-      id: `session-live-${nowMs}`,
-      userId: MOCK_USER_ID,
-      topicId: activeMode === "focus" ? selectedTopicIdRef.current : null,
-      startedAt: startedAtIso,
-      minutes: plannedMinutes,
-      type: activeMode,
-    }
-
-    setSessions((prev) => [...prev, loggedSession])
-
-    const reward =
-      activeMode === "focus" ? awardFocusSession(plannedMinutes) : null
 
     if (activeSettings.soundEnabled) {
       playCompletionChime()
@@ -156,18 +203,46 @@ export function FocusTimerProvider({
 
     const completedLabel = TIMER_MODE_META[activeMode].label
     const nextLabel = TIMER_MODE_META[nextMode].label
-    const rewardSuffix = reward
-      ? `, +${reward.coins} coins, +${reward.xp} XP`
-      : ""
 
+    setSaveError(null)
     setStatus("idle")
     setMode(nextMode)
     setRemainingSeconds(activeSettings.durations[nextMode] * 60)
-    setLastCompletedMessage(
-      activeSettings.autoSwitch
-        ? `${completedLabel} logged (${plannedMinutes}m${rewardSuffix}). Ready for ${nextLabel}.`
-        : `${completedLabel} logged (${plannedMinutes}m${rewardSuffix}).`
-    )
+
+    logFocusSessionAction({
+      topicId,
+      startedAt: startedAtIso,
+      minutes: plannedMinutes,
+      type: activeMode,
+    })
+      .then((result) => {
+        if (result.error || !result.data) {
+          setSaveError(
+            result.error ?? "Could not save this focus session. Please try again."
+          )
+          return
+        }
+
+        const savedSession = result.data
+        setSessions((prev) => [...prev, savedSession])
+
+        const reward =
+          activeMode === "focus" ? awardFocusSession(plannedMinutes) : null
+        const rewardSuffix = reward
+          ? `, +${reward.coins} coins, +${reward.xp} XP`
+          : ""
+
+        setLastCompletedMessage(
+          activeSettings.autoSwitch
+            ? `${completedLabel} logged (${plannedMinutes}m${rewardSuffix}). Ready for ${nextLabel}.`
+            : `${completedLabel} logged (${plannedMinutes}m${rewardSuffix}).`
+        )
+      })
+      .catch(() => {
+        setSaveError(
+          "Could not save this focus session. Please check your connection and try again."
+        )
+      })
   }, [awardFocusSession])
 
   // Background-safe countdown driven by target wall-clock timestamp.
@@ -271,6 +346,10 @@ export function FocusTimerProvider({
     setLastCompletedMessage(null)
   }, [])
 
+  const dismissSaveError = useCallback(() => {
+    setSaveError(null)
+  }, [])
+
   const totalSecondsForMode = settings.durations[mode] * 60
 
   return (
@@ -285,6 +364,9 @@ export function FocusTimerProvider({
         completedFocusCount,
         sessions,
         topics,
+        isLoadingSessions,
+        sessionsError,
+        saveError,
         lastCompletedMessage,
         start,
         pause,
@@ -292,7 +374,9 @@ export function FocusTimerProvider({
         selectMode,
         setSelectedTopicId,
         updateSettings,
+        retryLoadSessions,
         dismissCompletedMessage,
+        dismissSaveError,
       }}
     >
       {children}

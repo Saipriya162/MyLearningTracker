@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 interface TaskRowProps {
   task: PlannerTask
   topicTitle: string | null
+  isUpdating?: boolean
   onToggleDone: (taskId: string) => void
   onEdit: (task: PlannerTask) => void
   onDelete: (task: PlannerTask) => void
@@ -21,6 +22,7 @@ interface TaskRowProps {
 export function TaskRow({
   task,
   topicTitle,
+  isUpdating = false,
   onToggleDone,
   onEdit,
   onDelete,
@@ -42,6 +44,7 @@ export function TaskRow({
           <Checkbox
             id={checkboxId}
             checked={task.done}
+            disabled={isUpdating}
             onCheckedChange={() => onToggleDone(task.id)}
             aria-label={`Mark "${task.title}" as ${task.done ? "incomplete" : "complete"}`}
           />

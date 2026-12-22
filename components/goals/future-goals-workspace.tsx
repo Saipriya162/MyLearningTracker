@@ -3,15 +3,19 @@
 import { useState } from "react"
 import Link from "next/link"
 import {
+  AlertCircle,
   CheckCircle2,
   Coins,
   Flame,
   ListChecks,
+  Loader2,
   Plus,
+  RefreshCw,
   Sparkles,
   Target,
   Timer,
   Trash2,
+  X,
 } from "lucide-react"
 import { cn } from "cn"
 import type { FutureGoal } from "@/lib/types"
@@ -40,6 +44,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Progress } from "@/components/ui/progress"
+import { Skeleton } from "@/components/ui/skeleton"
 
 interface FutureGoalsWorkspaceProps {
   currentStreakDays: number
@@ -61,6 +66,11 @@ export function FutureGoalsWorkspace({
     futureGoals,
     transactions,
     streakClaimed,
+    isLoading,
+    loadError,
+    actionError,
+    retryLoad,
+    dismissActionError,
     claimStreakBonus,
     addFutureGoal,
     contributeCoinsToGoal,
@@ -71,22 +81,119 @@ export function FutureGoalsWorkspace({
   const [createOpen, setCreateOpen] = useState(false)
   const [createSessionKey, setCreateSessionKey] = useState(0)
   const [deletingGoal, setDeletingGoal] = useState<FutureGoal | null>(null)
+  const [isDeletingGoal, setIsDeletingGoal] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [isClaimingStreak, setIsClaimingStreak] = useState(false)
+  const [contributingGoalId, setContributingGoalId] = useState<string | null>(
+    null
+  )
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null)
 
-  function handleClaimStreak() {
-    const reward = claimStreakBonus(currentStreakDays)
-    if (reward) {
-      setFeedbackMessage(
-        `Claimed +${reward.coins} coins and +${reward.xp} XP for your ${currentStreakDays}-day streak!`
-      )
+  async function handleClaimStreak() {
+    if (isClaimingStreak) return
+    setFeedbackMessage(null)
+    setIsClaimingStreak(true)
+    try {
+      const { reward } = await claimStreakBonus(currentStreakDays)
+      if (reward) {
+        setFeedbackMessage(
+          `Claimed +${reward.coins} coins and +${reward.xp} XP for your ${currentStreakDays}-day streak!`
+        )
+      }
+    } finally {
+      setIsClaimingStreak(false)
     }
   }
 
-  function handleContribute(goal: FutureGoal, amount: number) {
-    const transferred = contributeCoinsToGoal(goal.id, amount)
-    if (transferred > 0) {
-      setFeedbackMessage(`Saved ${transferred} coins toward ${goal.title}.`)
+  async function handleContribute(goal: FutureGoal, amount: number) {
+    if (contributingGoalId) return
+    setFeedbackMessage(null)
+    setContributingGoalId(goal.id)
+    try {
+      const { transferred } = await contributeCoinsToGoal(goal.id, amount)
+      if (transferred > 0) {
+        setFeedbackMessage(`Saved ${transferred} coins toward ${goal.title}.`)
+      }
+    } finally {
+      setContributingGoalId(null)
     }
+  }
+
+  async function handleConfirmDeleteGoal() {
+    if (!deletingGoal || isDeletingGoal) return
+    setDeleteError(null)
+    setIsDeletingGoal(true)
+    try {
+      const error = await deleteFutureGoal(deletingGoal.id)
+      if (error) {
+        setDeleteError(error)
+        return
+      }
+      setDeleteError(null)
+      setDeletingGoal(null)
+    } finally {
+      setIsDeletingGoal(false)
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="space-y-8" aria-busy="true" aria-label="Loading companion and goals">
+        <Card className="rounded-2xl p-6 shadow-sm [--card-spacing:0px]">
+          <CardContent className="space-y-5">
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+              <div className="flex items-center gap-4">
+                <Skeleton className="size-18 rounded-full" />
+                <div className="space-y-2">
+                  <Skeleton className="h-5 w-36 rounded-md" />
+                  <Skeleton className="h-4 w-48 rounded-md" />
+                </div>
+              </div>
+              <Skeleton className="h-14 w-36 rounded-xl" />
+            </div>
+            <Skeleton className="h-2 w-full rounded-full" />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Skeleton className="h-16 rounded-xl" />
+              <Skeleton className="h-16 rounded-xl" />
+              <Skeleton className="h-16 rounded-xl" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Skeleton className="h-72 rounded-2xl" />
+          <Skeleton className="h-72 rounded-2xl" />
+        </div>
+
+        <Skeleton className="h-48 rounded-2xl" />
+      </div>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <Card className="rounded-2xl p-6 shadow-sm [--card-spacing:0px]">
+        <CardContent className="flex flex-col items-center justify-center gap-4 py-10 text-center">
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+            <AlertCircle className="size-6" />
+          </span>
+          <div className="space-y-1">
+            <h2 className="font-heading text-lg font-semibold text-foreground">
+              Could not load companion &amp; coin data
+            </h2>
+            <p className="max-w-md text-sm text-muted-foreground">{loadError}</p>
+          </div>
+          <Button
+            type="button"
+            onClick={retryLoad}
+            className="min-h-11 gap-2 rounded-xl px-4"
+          >
+            <RefreshCw className="size-4" />
+            <span>Try again</span>
+          </Button>
+        </CardContent>
+      </Card>
+    )
   }
 
   return (
@@ -169,15 +276,21 @@ export function FutureGoalsWorkspace({
                 <Button
                   type="button"
                   variant={streakClaimed ? "outline" : "secondary"}
-                  disabled={streakClaimed}
+                  disabled={streakClaimed || isClaimingStreak}
                   onClick={handleClaimStreak}
                   className="min-h-11 gap-2 rounded-xl px-4"
                 >
-                  <Flame className="size-4 text-streak" />
+                  {isClaimingStreak ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Flame className="size-4 text-streak" />
+                  )}
                   <span>
-                    {streakClaimed
-                      ? "Streak bonus claimed"
-                      : `Claim ${currentStreakDays}d streak`}
+                    {isClaimingStreak
+                      ? "Claiming..."
+                      : streakClaimed
+                        ? "Streak bonus claimed"
+                        : `Claim ${currentStreakDays}d streak`}
                   </span>
                 </Button>
               )}
@@ -239,6 +352,26 @@ export function FutureGoalsWorkspace({
               </div>
             </div>
           </div>
+
+          {actionError && (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+            >
+              <div className="flex items-center gap-2">
+                <AlertCircle className="size-4 shrink-0" />
+                <span>{actionError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={dismissActionError}
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10"
+                aria-label="Dismiss error"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          )}
 
           {feedbackMessage && (
             <div
@@ -368,7 +501,11 @@ export function FutureGoalsWorkspace({
                           key={amount}
                           type="button"
                           variant="outline"
-                          disabled={isFunded || companion.coins <= 0}
+                          disabled={
+                            isFunded ||
+                            companion.coins <= 0 ||
+                            contributingGoalId === goal.id
+                          }
                           onClick={() => handleContribute(goal, amount)}
                           className="min-h-11 rounded-xl px-3.5 text-xs font-medium"
                         >
@@ -380,13 +517,21 @@ export function FutureGoalsWorkspace({
                         <Button
                           type="button"
                           variant="secondary"
-                          disabled={companion.coins <= 0}
+                          disabled={
+                            companion.coins <= 0 ||
+                            contributingGoalId === goal.id
+                          }
                           onClick={() => handleContribute(goal, remaining)}
-                          className="min-h-11 rounded-xl px-3.5 text-xs font-medium"
+                          className="min-h-11 gap-1.5 rounded-xl px-3.5 text-xs font-medium"
                         >
-                          {companion.coins >= remaining
-                            ? "Complete goal"
-                            : "Save all"}
+                          {contributingGoalId === goal.id && (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          )}
+                          <span>
+                            {companion.coins >= remaining
+                              ? "Complete goal"
+                              : "Save all"}
+                          </span>
                         </Button>
                       )}
                     </div>
@@ -451,7 +596,11 @@ export function FutureGoalsWorkspace({
       <Dialog
         open={deletingGoal !== null}
         onOpenChange={(open) => {
-          if (!open) setDeletingGoal(null)
+          if (isDeletingGoal) return
+          if (!open) {
+            setDeleteError(null)
+            setDeletingGoal(null)
+          }
         }}
       >
         <DialogContent className="rounded-2xl p-6 sm:max-w-sm">
@@ -466,11 +615,25 @@ export function FutureGoalsWorkspace({
             </DialogDescription>
           </DialogHeader>
 
+          {deleteError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              <span>{deleteError}</span>
+            </div>
+          )}
+
           <DialogFooter className="-mx-6 -mb-6 rounded-b-2xl px-6 py-4">
             <Button
               type="button"
               variant="outline"
-              onClick={() => setDeletingGoal(null)}
+              disabled={isDeletingGoal}
+              onClick={() => {
+                setDeleteError(null)
+                setDeletingGoal(null)
+              }}
               className="min-h-11 rounded-xl px-4"
             >
               Cancel
@@ -478,14 +641,12 @@ export function FutureGoalsWorkspace({
             <Button
               type="button"
               variant="destructive"
-              onClick={() => {
-                if (!deletingGoal) return
-                deleteFutureGoal(deletingGoal.id)
-                setDeletingGoal(null)
-              }}
-              className="min-h-11 rounded-xl px-4"
+              disabled={isDeletingGoal}
+              onClick={handleConfirmDeleteGoal}
+              className="min-h-11 gap-2 rounded-xl px-4"
             >
-              Remove
+              {isDeletingGoal && <Loader2 className="size-4 animate-spin" />}
+              <span>{isDeletingGoal ? "Removing..." : "Remove"}</span>
             </Button>
           </DialogFooter>
         </DialogContent>

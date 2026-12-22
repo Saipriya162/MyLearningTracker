@@ -1,8 +1,10 @@
 "use client"
 
+import { useTransition } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Award, LogOut, Settings, User } from "lucide-react"
+import { logoutAction } from "@/app/auth/actions"
 import { getInitials } from "@/lib/avatar"
 import { getActiveNavItem } from "@/lib/navigation"
 import { PersonalAvatar } from "@/components/companion/personal-avatar"
@@ -28,6 +30,7 @@ export function TopBar() {
   const pathname = usePathname()
   const activeItem = getActiveNavItem(pathname)
   const { profile, isAvatarFinalized } = useProfile()
+  const [isPending, startTransition] = useTransition()
 
   return (
     <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-background/95 px-4 backdrop-blur-sm md:px-8">
@@ -111,9 +114,18 @@ export function TopBar() {
 
             <DropdownMenuSeparator />
 
-            <DropdownMenuItem disabled className="min-h-11 gap-2 px-2.5">
+            <DropdownMenuItem
+              variant="destructive"
+              disabled={isPending}
+              onClick={() => {
+                startTransition(async () => {
+                  await logoutAction()
+                })
+              }}
+              className="min-h-11 gap-2 px-2.5"
+            >
               <LogOut className="size-4" />
-              <span>Sign out (soon)</span>
+              <span>{isPending ? "Signing out..." : "Sign out"}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

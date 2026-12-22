@@ -2,9 +2,11 @@
 
 import { useState } from "react"
 import {
+  AlertCircle,
   CheckCircle2,
   Pause,
   Play,
+  RefreshCw,
   RotateCcw,
   Settings2,
   Timer,
@@ -27,6 +29,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { ProgressRing } from "@/components/ui/progress-ring"
+import { Skeleton } from "@/components/ui/skeleton"
 
 /**
  * Reusable FocusTimer card supporting Focus, Short break, and Sleep/Long break modes.
@@ -41,6 +44,9 @@ export function FocusTimer() {
     selectedTopicId,
     sessions,
     topics,
+    isLoadingSessions,
+    sessionsError,
+    saveError,
     lastCompletedMessage,
     start,
     pause,
@@ -48,7 +54,9 @@ export function FocusTimer() {
     selectMode,
     setSelectedTopicId,
     updateSettings,
+    retryLoadSessions,
     dismissCompletedMessage,
+    dismissSaveError,
   } = useFocusTimer()
 
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -204,6 +212,26 @@ export function FocusTimer() {
           </Button>
         </div>
 
+        {saveError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="size-4 shrink-0" />
+              <span>{saveError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={dismissSaveError}
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10"
+              aria-label="Dismiss error"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        )}
+
         {lastCompletedMessage && (
           <div
             role="status"
@@ -228,32 +256,64 @@ export function FocusTimer() {
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium text-foreground">Recent sessions</span>
             <span className="text-muted-foreground tabular-nums">
-              {sessions.length} logged
+              {isLoadingSessions ? "Loading..." : `${sessions.length} logged`}
             </span>
           </div>
 
-          <ul className="space-y-1.5">
-            {recentSessions.map((session) => {
-              const sessionMeta = TIMER_MODE_META[session.type]
-              const topicLabel = session.topicId
-                ? topicTitleById.get(session.topicId)
-                : null
+          {isLoadingSessions ? (
+            <div className="space-y-1.5" aria-busy="true" aria-label="Loading focus sessions">
+              <Skeleton className="h-7 w-full rounded-lg" />
+              <Skeleton className="h-7 w-full rounded-lg" />
+              <Skeleton className="h-7 w-full rounded-lg" />
+            </div>
+          ) : sessionsError ? (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs text-destructive"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <AlertCircle className="size-4 shrink-0" />
+                <span className="truncate">{sessionsError}</span>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={retryLoadSessions}
+                className="min-h-8 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs"
+              >
+                <RefreshCw className="size-3" />
+                <span>Retry</span>
+              </Button>
+            </div>
+          ) : recentSessions.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-border px-3 py-3 text-center text-xs text-muted-foreground">
+              No focus sessions logged yet. Complete a timer block to log your first session.
+            </p>
+          ) : (
+            <ul className="space-y-1.5">
+              {recentSessions.map((session) => {
+                const sessionMeta = TIMER_MODE_META[session.type]
+                const topicLabel = session.topicId
+                  ? topicTitleById.get(session.topicId)
+                  : null
 
-              return (
-                <li
-                  key={session.id}
-                  className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-2.5 py-1.5 text-xs"
-                >
-                  <span className="truncate text-foreground">
-                    {topicLabel ?? sessionMeta.label}
-                  </span>
-                  <span className="shrink-0 font-medium text-muted-foreground tabular-nums">
-                    {session.minutes}m
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
+                return (
+                  <li
+                    key={session.id}
+                    className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-2.5 py-1.5 text-xs"
+                  >
+                    <span className="truncate text-foreground">
+                      {topicLabel ?? sessionMeta.label}
+                    </span>
+                    <span className="shrink-0 font-medium text-muted-foreground tabular-nums">
+                      {session.minutes}m
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </div>
       </CardContent>
 

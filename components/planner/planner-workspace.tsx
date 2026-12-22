@@ -1,9 +1,15 @@
 "use client"
 
 import { useState } from "react"
-import { CalendarCheck2, Plus } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { AlertCircle, CalendarCheck2, Plus, RefreshCw } from "lucide-react"
 import type { PlannerTask, Topic } from "@/lib/types"
-import { MOCK_USER_ID } from "@/lib/mock-data"
+import {
+  createPlannerTaskAction,
+  deletePlannerTaskAction,
+  togglePlannerTaskDoneAction,
+  updatePlannerTaskAction,
+} from "@/app/planner/actions"
 import {
   PLANNER_TODAY_DATE,
   type SanitizedTaskInput,
@@ -33,6 +39,7 @@ import {
 interface PlannerWorkspaceProps {
   initialTasks: PlannerTask[]
   topics: Topic[]
+  initialError?: string | null
 }
 
 /**
@@ -41,13 +48,17 @@ interface PlannerWorkspaceProps {
 export function PlannerWorkspace({
   initialTasks,
   topics,
+  initialError = null,
 }: PlannerWorkspaceProps) {
+  const router = useRouter()
   const { awardTaskCompletion } = useEconomy()
   const [tasks, setTasks] = useState<PlannerTask[]>(initialTasks)
   const [selectedDate, setSelectedDate] = useState<string>(PLANNER_TODAY_DATE)
   const [weekStartIso, setWeekStartIso] = useState<string>(() =>
     getWeekStartIso(PLANNER_TODAY_DATE)
   )
+  const [togglingTaskIds, setTogglingTaskIds] = useState<string[]>([])
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const [formOpen, setFormOpen] = useState(false)
   const [formSessionKey, setFormSessionKey] = useState(0)
@@ -77,16 +88,34 @@ export function PlannerWorkspace({
     setSelectedDate(PLANNER_TODAY_DATE)
   }
 
-  function handleToggleDone(taskId: string) {
+  async function handleToggleDone(taskId: string) {
+    if (togglingTaskIds.includes(taskId)) return
     const target = tasks.find((task) => task.id === taskId)
-    if (target && !target.done) {
-      awardTaskCompletion(target.id, target.title)
-    }
-    setTasks((prev) =>
-      prev.map((task) =>
-        task.id === taskId ? { ...task, done: !task.done } : task
+    if (!target) return
+
+    const nextDone = !target.done
+    setActionError(null)
+    setTogglingTaskIds((prev) => [...prev, taskId])
+
+    try {
+      const result = await togglePlannerTaskDoneAction(taskId, nextDone)
+      if (result.error || !result.data) {
+        setActionError(
+          result.error ?? "Could not update this task's status. Please try again."
+        )
+        return
+      }
+
+      const updated = result.data
+      if (nextDone) {
+        awardTaskCompletion(updated.id, updated.title)
+      }
+      setTasks((prev) =>
+        prev.map((task) => (task.id === taskId ? updated : task))
       )
-    )
+    } finally {
+      setTogglingTaskIds((prev) => prev.filter((id) => id !== taskId))
+    }
   }
 
   function handleOpenCreate() {
@@ -101,40 +130,44 @@ export function PlannerWorkspace({
     setFormOpen(true)
   }
 
-  function handleSaveTask(data: SanitizedTaskInput, existingTaskId?: string) {
+  async function handleSaveTask(
+    data: SanitizedTaskInput,
+    existingTaskId?: string
+  ): Promise<string | null> {
+    setActionError(null)
+
     if (existingTaskId) {
+      const result = await updatePlannerTaskAction(existingTaskId, data)
+      if (result.error || !result.data) {
+        return result.error ?? "Could not update this task. Please try again."
+      }
+      const updated = result.data
       setTasks((prev) =>
-        prev.map((task) =>
-          task.id === existingTaskId
-            ? {
-                ...task,
-                title: data.title,
-                topicId: data.topicId,
-                date: data.date,
-                minutesPlanned: data.minutesPlanned,
-              }
-            : task
-        )
+        prev.map((task) => (task.id === existingTaskId ? updated : task))
       )
     } else {
-      const newTask: PlannerTask = {
-        id: `task-${Date.now()}`,
-        userId: MOCK_USER_ID,
-        topicId: data.topicId,
-        title: data.title,
-        date: data.date,
-        done: false,
-        minutesPlanned: data.minutesPlanned,
+      const result = await createPlannerTaskAction(data)
+      if (result.error || !result.data) {
+        return result.error ?? "Could not create this task. Please try again."
       }
-      setTasks((prev) => [...prev, newTask])
+      const created = result.data
+      setTasks((prev) => [...prev, created])
     }
 
     setSelectedDate(data.date)
     setWeekStartIso(getWeekStartIso(data.date))
+    return null
   }
 
-  function handleConfirmDelete(taskId: string) {
+  async function handleConfirmDelete(taskId: string): Promise<string | null> {
+    setActionError(null)
+    const result = await deletePlannerTaskAction(taskId)
+    if (result.error) {
+      return result.error
+    }
+
     setTasks((prev) => prev.filter((task) => task.id !== taskId))
+    return null
   }
 
   return (
@@ -187,45 +220,82 @@ export function PlannerWorkspace({
             </CardHeader>
 
             <CardContent className="pt-1">
-              {dayTasks.length === 0 ? (
+              {initialError && tasks.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-border px-6 py-10 text-center">
-                  <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                    <CalendarCheck2 className="size-6" />
+                  <span className="flex size-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+                    <AlertCircle className="size-6" />
                   </span>
                   <div className="space-y-1">
                     <h2 className="font-heading text-base font-semibold text-foreground">
-                      Nothing planned for {dayHeading}
+                      Could not load your tasks
                     </h2>
                     <p className="max-w-sm text-sm text-muted-foreground">
-                      Add a focused study task to start building your plan for this day.
+                      {initialError}
                     </p>
                   </div>
                   <Button
                     type="button"
-                    onClick={handleOpenCreate}
-                    className="min-h-11 rounded-xl px-4"
+                    onClick={() => router.refresh()}
+                    className="min-h-11 gap-2 rounded-xl px-4"
                   >
-                    <Plus className="size-4" />
-                    <span>Add task for this day</span>
+                    <RefreshCw className="size-4" />
+                    <span>Try again</span>
                   </Button>
                 </div>
               ) : (
-                <ul className="space-y-2.5">
-                  {dayTasks.map((task) => (
-                    <TaskRow
-                      key={task.id}
-                      task={task}
-                      topicTitle={
-                        task.topicId
-                          ? (topicTitleById.get(task.topicId) ?? null)
-                          : null
-                      }
-                      onToggleDone={handleToggleDone}
-                      onEdit={handleOpenEdit}
-                      onDelete={setDeletingTask}
-                    />
-                  ))}
-                </ul>
+                <>
+                  {actionError && (
+                    <div
+                      role="alert"
+                      className="mb-3 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+                    >
+                      <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                      <span>{actionError}</span>
+                    </div>
+                  )}
+
+                  {dayTasks.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-border px-6 py-10 text-center">
+                      <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                        <CalendarCheck2 className="size-6" />
+                      </span>
+                      <div className="space-y-1">
+                        <h2 className="font-heading text-base font-semibold text-foreground">
+                          Nothing planned for {dayHeading}
+                        </h2>
+                        <p className="max-w-sm text-sm text-muted-foreground">
+                          Add a focused study task to start building your plan for this day.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        onClick={handleOpenCreate}
+                        className="min-h-11 rounded-xl px-4"
+                      >
+                        <Plus className="size-4" />
+                        <span>Add task for this day</span>
+                      </Button>
+                    </div>
+                  ) : (
+                    <ul className="space-y-2.5">
+                      {dayTasks.map((task) => (
+                        <TaskRow
+                          key={task.id}
+                          task={task}
+                          topicTitle={
+                            task.topicId
+                              ? (topicTitleById.get(task.topicId) ?? null)
+                              : null
+                          }
+                          isUpdating={togglingTaskIds.includes(task.id)}
+                          onToggleDone={handleToggleDone}
+                          onEdit={handleOpenEdit}
+                          onDelete={setDeletingTask}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                </>
               )}
             </CardContent>
           </Card>

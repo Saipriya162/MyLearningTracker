@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useState } from "react"
+import { AlertCircle, Loader2 } from "lucide-react"
 import { cn } from "cn"
 import type { Topic, TopicStatus } from "@/lib/types"
 import {
@@ -28,13 +29,19 @@ interface TopicFormDialogProps {
   sessionKey: number
   topic: Topic | null
   onOpenChange: (open: boolean) => void
-  onSave: (data: SanitizedTopicInput, existingTopicId?: string) => void
+  onSave: (
+    data: SanitizedTopicInput,
+    existingTopicId?: string
+  ) => Promise<string | null>
 }
 
 interface TopicFormBodyProps {
   topic: Topic | null
   onClose: () => void
-  onSave: (data: SanitizedTopicInput, existingTopicId?: string) => void
+  onSave: (
+    data: SanitizedTopicInput,
+    existingTopicId?: string
+  ) => Promise<string | null>
 }
 
 function getInitialValues(topic: Topic | null): TopicFormValues {
@@ -61,6 +68,8 @@ function TopicFormBody({ topic, onClose, onSave }: TopicFormBodyProps) {
     getInitialValues(topic)
   )
   const [errors, setErrors] = useState<TopicFormErrors>({})
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
 
   function handleStatusSelect(nextStatus: TopicStatus) {
     setValues((prev) => {
@@ -75,16 +84,28 @@ function TopicFormBody({ topic, onClose, onSave }: TopicFormBodyProps) {
     setErrors((prev) => ({ ...prev, progress: undefined }))
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isSaving) return
+
     const result = validateTopicForm(values)
     if (!result.isValid || !result.sanitized) {
       setErrors(result.errors)
       return
     }
 
-    onSave(result.sanitized, topic?.id)
-    onClose()
+    setSubmitError(null)
+    setIsSaving(true)
+    try {
+      const error = await onSave(result.sanitized, topic?.id)
+      if (error) {
+        setSubmitError(error)
+        return
+      }
+      onClose()
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   return (
@@ -99,6 +120,16 @@ function TopicFormBody({ topic, onClose, onSave }: TopicFormBodyProps) {
       </DialogHeader>
 
       <div className="space-y-4">
+        {submitError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <span>{submitError}</span>
+          </div>
+        )}
+
         <div className="space-y-1.5">
           <label
             htmlFor="topic-title"
@@ -228,13 +259,27 @@ function TopicFormBody({ topic, onClose, onSave }: TopicFormBodyProps) {
         <Button
           type="button"
           variant="outline"
+          disabled={isSaving}
           onClick={onClose}
           className="min-h-11 rounded-xl px-4"
         >
           Cancel
         </Button>
-        <Button type="submit" className="min-h-11 rounded-xl px-4">
-          {isEditing ? "Save changes" : "Create topic"}
+        <Button
+          type="submit"
+          disabled={isSaving}
+          className="min-h-11 gap-2 rounded-xl px-4"
+        >
+          {isSaving && <Loader2 className="size-4 animate-spin" />}
+          <span>
+            {isSaving
+              ? isEditing
+                ? "Saving..."
+                : "Creating..."
+              : isEditing
+                ? "Save changes"
+                : "Create topic"}
+          </span>
         </Button>
       </DialogFooter>
     </form>

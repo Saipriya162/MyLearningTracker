@@ -1,13 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import {
-  MOCK_COIN_TRANSACTIONS,
-  MOCK_COMPANION,
-  MOCK_FOCUS_SESSIONS,
-  MOCK_FUTURE_GOALS,
-  MOCK_TOPICS,
-} from "@/lib/mock-data";
 import { AppShell } from "@/components/layout/app-shell";
+import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
@@ -26,6 +20,21 @@ export const metadata: Metadata = {
   title: "My Learning Tracker",
   description:
     "Plan your learning, track progress, build consistency, and grow your learning companion.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "My Learning Tracker",
+  },
+  icons: {
+    apple: "/apple-touch-icon.png",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+    { media: "(prefers-color-scheme: light)", color: "#F8FAFC" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -43,13 +52,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           disableTransitionOnChange
         >
           <TooltipProvider>
-            <AppShell
-              initialSessions={MOCK_FOCUS_SESSIONS}
-              topics={MOCK_TOPICS}
-              initialCompanion={MOCK_COMPANION}
-              initialFutureGoals={MOCK_FUTURE_GOALS}
-              initialTransactions={MOCK_COIN_TRANSACTIONS}
-            >
+            <ServiceWorkerRegister />
+            <AppShell>
               {children}
             </AppShell>
           </TooltipProvider>

@@ -5,6 +5,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useRef,
   useState,
 } from "react"
@@ -15,7 +16,15 @@ import type {
   FutureGoal,
   LevelProgress,
 } from "@/lib/types"
-import { MOCK_USER_ID } from "@/lib/mock-data"
+import {
+  awardFocusRewardAction,
+  awardTaskRewardAction,
+  claimStreakBonusAction,
+  contributeCoinsToGoalAction,
+  createFutureGoalAction,
+  deleteFutureGoalAction,
+  loadEconomyDataAction,
+} from "@/app/companion/actions"
 import {
   calculateFocusReward,
   calculateStreakReward,
@@ -23,94 +32,159 @@ import {
   getLevelProgress,
 } from "@/lib/companion"
 
+const EMPTY_COMPANION: Companion = {
+  id: "",
+  userId: "",
+  name: "Lumi",
+  species: "owl",
+  level: 1,
+  xp: 0,
+  mood: "focused",
+  coins: 0,
+  lastActive: "",
+}
+
 interface EconomyContextValue {
   companion: Companion
   levelProgress: LevelProgress
   futureGoals: FutureGoal[]
   transactions: CoinTransaction[]
   streakClaimed: boolean
+  isLoading: boolean
+  loadError: string | null
+  actionError: string | null
+  retryLoad: () => void
+  dismissActionError: () => void
   awardFocusSession: (minutes: number) => EconomyReward
   awardTaskCompletion: (taskId: string, taskTitle: string) => EconomyReward | null
-  claimStreakBonus: (streakDays: number) => EconomyReward | null
-  addFutureGoal: (title: string, coinTarget: number) => void
-  contributeCoinsToGoal: (goalId: string, amount: number) => number
-  deleteFutureGoal: (goalId: string) => void
+  claimStreakBonus: (streakDays: number) => Promise<{
+    reward: EconomyReward | null
+    error: string | null
+  }>
+  addFutureGoal: (title: string, coinTarget: number) => Promise<string | null>
+  contributeCoinsToGoal: (
+    goalId: string,
+    amount: number
+  ) => Promise<{ transferred: number; error: string | null }>
+  deleteFutureGoal: (goalId: string) => Promise<string | null>
 }
 
 const EconomyContext = createContext<EconomyContextValue | null>(null)
 
 interface EconomyProviderProps {
-  initialCompanion: Companion
-  initialFutureGoals: FutureGoal[]
-  initialTransactions: CoinTransaction[]
+  initialCompanion?: Companion
+  initialFutureGoals?: FutureGoal[]
+  initialTransactions?: CoinTransaction[]
   children: React.ReactNode
 }
 
 /**
- * Shared local state for companion coins, XP/levels, coin transactions, and future goals.
+ * Shared state for companion coins, XP/levels, coin transactions, and future goals
+ * backed by Supabase Server Actions.
  */
 export function EconomyProvider({
   initialCompanion,
-  initialFutureGoals,
-  initialTransactions,
+  initialFutureGoals = [],
+  initialTransactions = [],
   children,
 }: EconomyProviderProps) {
-  const [companion, setCompanion] = useState<Companion>(initialCompanion)
+  const [companion, setCompanion] = useState<Companion>(
+    initialCompanion ?? EMPTY_COMPANION
+  )
   const [futureGoals, setFutureGoals] =
     useState<FutureGoal[]>(initialFutureGoals)
   const [transactions, setTransactions] =
     useState<CoinTransaction[]>(initialTransactions)
   const [streakClaimed, setStreakClaimed] = useState(false)
+  const [isLoading, setIsLoading] = useState<boolean>(!initialCompanion)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const awardedTaskIdsRef = useRef<Set<string>>(new Set())
-  const companionRef = useRef(companion)
-  const futureGoalsRef = useRef(futureGoals)
 
-  React.useEffect(() => {
-    companionRef.current = companion
-  }, [companion])
-
-  React.useEffect(() => {
-    futureGoalsRef.current = futureGoals
-  }, [futureGoals])
-
-  const applyReward = useCallback((reward: EconomyReward, reason: string) => {
-    if (reward.coins <= 0 && reward.xp <= 0) return
-
-    const nowIso = new Date().toISOString()
-
-    setCompanion((prev) => {
-      const nextXp = prev.xp + reward.xp
-      const nextLevel = getLevelProgress(nextXp).level
-      return {
-        ...prev,
-        coins: prev.coins + reward.coins,
-        xp: nextXp,
-        level: nextLevel,
-        lastActive: nowIso,
+  const applyLoadedResult = useCallback(
+    (result: Awaited<ReturnType<typeof loadEconomyDataAction>>) => {
+      if (result.companion) {
+        setCompanion(result.companion)
       }
-    })
+      setFutureGoals(result.futureGoals)
+      setTransactions(result.transactions)
+      setLoadError(result.error)
+    },
+    []
+  )
 
-    if (reward.coins !== 0) {
-      const tx: CoinTransaction = {
-        id: `tx-live-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        userId: MOCK_USER_ID,
-        amount: reward.coins,
-        reason,
-        createdAt: nowIso,
-      }
-      setTransactions((prev) => [tx, ...prev])
+  useEffect(() => {
+    let active = true
+
+    loadEconomyDataAction()
+      .then((result) => {
+        if (!active) return
+        applyLoadedResult(result)
+      })
+      .catch(() => {
+        if (!active) return
+        setLoadError(
+          "Could not load your companion and coin data. Please try again."
+        )
+      })
+      .finally(() => {
+        if (!active) return
+        setIsLoading(false)
+      })
+
+    return () => {
+      active = false
     }
+  }, [applyLoadedResult])
+
+  const retryLoad = useCallback(() => {
+    setIsLoading(true)
+    setLoadError(null)
+
+    loadEconomyDataAction()
+      .then((result) => {
+        applyLoadedResult(result)
+      })
+      .catch(() => {
+        setLoadError(
+          "Could not load your companion and coin data. Please try again."
+        )
+      })
+      .finally(() => {
+        setIsLoading(false)
+      })
+  }, [applyLoadedResult])
+
+  const dismissActionError = useCallback(() => {
+    setActionError(null)
   }, [])
 
-  const awardFocusSession = useCallback(
-    (minutes: number): EconomyReward => {
-      const reward = calculateFocusReward(minutes)
-      applyReward(reward, `Completed ${minutes}m focus session`)
-      return reward
-    },
-    [applyReward]
-  )
+  const awardFocusSession = useCallback((minutes: number): EconomyReward => {
+    const reward = calculateFocusReward(minutes)
+    setActionError(null)
+
+    awardFocusRewardAction(minutes)
+      .then((result) => {
+        if (result.error || !result.data) {
+          setActionError(
+            result.error ?? "Could not save focus reward. Please try again."
+          )
+          return
+        }
+        const saved = result.data
+        setCompanion(saved.companion)
+        if (saved.transaction) {
+          const tx = saved.transaction
+          setTransactions((prev) => [tx, ...prev])
+        }
+      })
+      .catch(() => {
+        setActionError("Could not save focus reward. Please try again.")
+      })
+
+    return reward
+  }, [])
 
   const awardTaskCompletion = useCallback(
     (taskId: string, taskTitle: string): EconomyReward | null => {
@@ -119,84 +193,119 @@ export function EconomyProvider({
       }
       awardedTaskIdsRef.current.add(taskId)
       const reward = calculateTaskCompletionReward()
-      applyReward(reward, `Completed task: ${taskTitle}`)
+      setActionError(null)
+
+      awardTaskRewardAction(taskTitle)
+        .then((result) => {
+          if (result.error || !result.data) {
+            awardedTaskIdsRef.current.delete(taskId)
+            setActionError(
+              result.error ?? "Could not save task reward. Please try again."
+            )
+            return
+          }
+          const saved = result.data
+          setCompanion(saved.companion)
+          if (saved.transaction) {
+            const tx = saved.transaction
+            setTransactions((prev) => [tx, ...prev])
+          }
+        })
+        .catch(() => {
+          awardedTaskIdsRef.current.delete(taskId)
+          setActionError("Could not save task reward. Please try again.")
+        })
+
       return reward
-    },
-    [applyReward]
-  )
-
-  const claimStreakBonus = useCallback(
-    (streakDays: number): EconomyReward | null => {
-      if (streakClaimed || streakDays <= 0) {
-        return null
-      }
-      setStreakClaimed(true)
-      const reward = calculateStreakReward(streakDays)
-      applyReward(reward, `Claimed ${streakDays}-day streak bonus`)
-      return reward
-    },
-    [streakClaimed, applyReward]
-  )
-
-  const addFutureGoal = useCallback((title: string, coinTarget: number) => {
-    const newGoal: FutureGoal = {
-      id: `future-${Date.now()}`,
-      userId: MOCK_USER_ID,
-      title,
-      coinTarget,
-      coinsSaved: 0,
-    }
-    setFutureGoals((prev) => [newGoal, ...prev])
-  }, [])
-
-  const contributeCoinsToGoal = useCallback(
-    (goalId: string, amount: number): number => {
-      const currentCompanion = companionRef.current
-      const targetGoal = futureGoalsRef.current.find((g) => g.id === goalId)
-      if (!targetGoal || amount <= 0 || currentCompanion.coins <= 0) {
-        return 0
-      }
-
-      const remainingNeeded = Math.max(
-        0,
-        targetGoal.coinTarget - targetGoal.coinsSaved
-      )
-      const actual = Math.min(amount, currentCompanion.coins, remainingNeeded)
-      if (actual <= 0) return 0
-
-      const nowIso = new Date().toISOString()
-
-      setCompanion((prev) => ({
-        ...prev,
-        coins: Math.max(0, prev.coins - actual),
-        lastActive: nowIso,
-      }))
-
-      setFutureGoals((prev) =>
-        prev.map((goal) =>
-          goal.id === goalId
-            ? { ...goal, coinsSaved: goal.coinsSaved + actual }
-            : goal
-        )
-      )
-
-      const tx: CoinTransaction = {
-        id: `tx-save-${Date.now()}`,
-        userId: MOCK_USER_ID,
-        amount: -actual,
-        reason: `Saved toward ${targetGoal.title}`,
-        createdAt: nowIso,
-      }
-      setTransactions((prev) => [tx, ...prev])
-
-      return actual
     },
     []
   )
 
-  const deleteFutureGoal = useCallback((goalId: string) => {
-    setFutureGoals((prev) => prev.filter((goal) => goal.id !== goalId))
-  }, [])
+  const claimStreakBonus = useCallback(
+    async (
+      streakDays: number
+    ): Promise<{ reward: EconomyReward | null; error: string | null }> => {
+      if (streakClaimed || streakDays <= 0) {
+        return { reward: null, error: null }
+      }
+
+      setActionError(null)
+      const result = await claimStreakBonusAction(streakDays)
+      if (result.error || !result.data) {
+        const message =
+          result.error ?? "Could not claim your streak bonus. Please try again."
+        setActionError(message)
+        return { reward: null, error: message }
+      }
+
+      const saved = result.data
+      setStreakClaimed(true)
+      setCompanion(saved.companion)
+      if (saved.transaction) {
+        const tx = saved.transaction
+        setTransactions((prev) => [tx, ...prev])
+      }
+      return { reward: calculateStreakReward(streakDays), error: null }
+    },
+    [streakClaimed]
+  )
+
+  const addFutureGoal = useCallback(
+    async (title: string, coinTarget: number): Promise<string | null> => {
+      setActionError(null)
+      const result = await createFutureGoalAction(title, coinTarget)
+      if (result.error || !result.data) {
+        return (
+          result.error ?? "Could not create this future goal. Please try again."
+        )
+      }
+
+      const created = result.data
+      setFutureGoals((prev) => [created, ...prev])
+      return null
+    },
+    []
+  )
+
+  const contributeCoinsToGoal = useCallback(
+    async (
+      goalId: string,
+      amount: number
+    ): Promise<{ transferred: number; error: string | null }> => {
+      setActionError(null)
+      const result = await contributeCoinsToGoalAction(goalId, amount)
+      if (result.error || !result.data) {
+        const message =
+          result.error ?? "Could not save coins toward this goal."
+        setActionError(message)
+        retryLoad()
+        return { transferred: 0, error: message }
+      }
+
+      const saved = result.data
+      setCompanion(saved.companion)
+      setFutureGoals((prev) =>
+        prev.map((goal) => (goal.id === saved.goal.id ? saved.goal : goal))
+      )
+      setTransactions((prev) => [saved.transaction, ...prev])
+      return { transferred: saved.transferred, error: null }
+    },
+    [retryLoad]
+  )
+
+  const deleteFutureGoal = useCallback(
+    async (goalId: string): Promise<string | null> => {
+      setActionError(null)
+      const result = await deleteFutureGoalAction(goalId)
+      if (result.error) {
+        return result.error
+      }
+
+      setFutureGoals((prev) => prev.filter((goal) => goal.id !== goalId))
+      return null
+    },
+    []
+  )
 
   const levelProgress = getLevelProgress(companion.xp)
 
@@ -208,6 +317,11 @@ export function EconomyProvider({
         futureGoals,
         transactions,
         streakClaimed,
+        isLoading,
+        loadError,
+        actionError,
+        retryLoad,
+        dismissActionError,
         awardFocusSession,
         awardTaskCompletion,
         claimStreakBonus,
