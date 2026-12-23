@@ -10,6 +10,7 @@ interface GoalsPageTabsProps {
   initialGoals: Goal[]
   initialMilestones: Milestone[]
   currentStreakDays: number
+  initialError?: string | null
 }
 
 /**
@@ -19,6 +20,7 @@ export function GoalsPageTabs({
   initialGoals,
   initialMilestones,
   currentStreakDays,
+  initialError = null,
 }: GoalsPageTabsProps) {
   return (
     <div className="space-y-8">
@@ -48,6 +50,7 @@ export function GoalsPageTabs({
           <LearningGoalsSection
             initialGoals={initialGoals}
             initialMilestones={initialMilestones}
+            initialError={initialError}
           />
         </TabsContent>
 

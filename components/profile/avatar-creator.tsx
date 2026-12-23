@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { ArrowRight, Check, Lock, Sparkles } from "lucide-react"
+import { ArrowRight, Check, Loader2, Lock, Sparkles } from "lucide-react"
 import { cn } from "cn"
 import type { AvatarPresetId, CompanionMood } from "@/lib/types"
 import {
@@ -14,6 +14,7 @@ import {
 import { COMPANION_MOOD_COPY } from "@/lib/companion"
 import { PersonalAvatar } from "@/components/companion/personal-avatar"
 import { useProfile } from "@/components/profile/profile-provider"
+import { DataErrorCard } from "@/components/shared/data-error-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -39,24 +40,45 @@ import { Skeleton } from "@/components/ui/skeleton"
  * Clean avatar picker (without gender or preset names) with optional custom avatar name and one-time lock.
  */
 export function AvatarCreator() {
-  const { profile, isAvatarFinalized, isHydrated, finalizeProfileAvatar } =
-    useProfile()
+  const {
+    profile,
+    isAvatarFinalized,
+    isHydrated,
+    isLoading,
+    loadError,
+    retryLoadProfile,
+    finalizeProfileAvatar,
+  } = useProfile()
 
-  const [displayName, setDisplayName] = useState(profile.displayName)
+  const [displayNameDraft, setDisplayNameDraft] = useState<string | null>(null)
   const [avatarName, setAvatarName] = useState("")
   const [nameError, setNameError] = useState<string | null>(null)
   const [avatarNameError, setAvatarNameError] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
   const [selectedPresetId, setSelectedPresetId] =
     useState<AvatarPresetId>("boy-hoodie")
   const [previewMood, setPreviewMood] = useState<CompanionMood>("focused")
   const [confirmOpen, setConfirmOpen] = useState(false)
 
-  if (!isHydrated) {
+  const displayName = displayNameDraft ?? profile.displayName
+
+  if (!isHydrated || isLoading) {
     return (
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Skeleton className="h-96 rounded-2xl lg:col-span-5" />
         <Skeleton className="h-96 rounded-2xl lg:col-span-7" />
       </div>
+    )
+  }
+
+  if (loadError !== null) {
+    return (
+      <DataErrorCard
+        title="Could not load your profile"
+        description={loadError}
+        onRetry={retryLoadProfile}
+      />
     )
   }
 
@@ -152,16 +174,32 @@ export function AvatarCreator() {
   }
 
   function handleRequestFinalize() {
+    setSaveError(null)
     if (!validateBothNames()) return
     setConfirmOpen(true)
   }
 
-  function handleConfirmFinalize() {
+  async function handleConfirmFinalize() {
     if (!validateBothNames()) {
       setConfirmOpen(false)
       return
     }
-    finalizeProfileAvatar(displayName, selectedPresetId, avatarName)
+
+    setIsSaving(true)
+    setSaveError(null)
+    const error = await finalizeProfileAvatar(
+      displayName,
+      selectedPresetId,
+      avatarName
+    )
+    setIsSaving(false)
+
+    if (error !== null) {
+      setSaveError(error)
+      return
+    }
+
+    setDisplayNameDraft(null)
     setConfirmOpen(false)
   }
 
@@ -252,7 +290,7 @@ export function AvatarCreator() {
                 id="profile-display-name"
                 value={displayName}
                 onChange={(e) => {
-                  setDisplayName(e.target.value)
+                  setDisplayNameDraft(e.target.value)
                   if (nameError) setNameError(null)
                 }}
                 placeholder="Enter your username"
@@ -358,7 +396,14 @@ export function AvatarCreator() {
         </CardContent>
       </Card>
 
-      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+      <Dialog
+        open={confirmOpen}
+        onOpenChange={(open) => {
+          if (isSaving) return
+          setConfirmOpen(open)
+          if (!open) setSaveError(null)
+        }}
+      >
         <DialogContent className="rounded-2xl p-6 sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>Lock in your permanent avatar?</DialogTitle>
@@ -380,10 +425,20 @@ export function AvatarCreator() {
             />
           </div>
 
+          {saveError && (
+            <p
+              role="alert"
+              className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+            >
+              {saveError}
+            </p>
+          )}
+
           <DialogFooter className="-mx-6 -mb-6 rounded-b-2xl px-6 py-4">
             <Button
               type="button"
               variant="outline"
+              disabled={isSaving}
               onClick={() => setConfirmOpen(false)}
               className="min-h-11 rounded-xl px-4"
             >
@@ -391,10 +446,12 @@ export function AvatarCreator() {
             </Button>
             <Button
               type="button"
+              disabled={isSaving}
               onClick={handleConfirmFinalize}
-              className="min-h-11 rounded-xl px-4"
+              className="min-h-11 gap-2 rounded-xl px-4"
             >
-              Confirm &amp; Lock
+              {isSaving && <Loader2 className="size-4 animate-spin" />}
+              <span>{isSaving ? "Saving..." : "Confirm & Lock"}</span>
             </Button>
           </DialogFooter>
         </DialogContent>

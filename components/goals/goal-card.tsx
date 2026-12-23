@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useState } from "react"
-import { Calendar, Pencil, Plus, Trash2 } from "lucide-react"
+import { Calendar, Loader2, Pencil, Plus, Trash2 } from "lucide-react"
 import { cn } from "cn"
 import type { Goal, Milestone } from "@/lib/types"
 import {
@@ -30,9 +30,9 @@ interface GoalCardProps {
   milestones: Milestone[]
   onEditGoal: (goal: Goal) => void
   onDeleteGoal: (goal: Goal) => void
-  onToggleMilestone: (milestoneId: string) => void
-  onAddMilestone: (goalId: string, title: string) => void
-  onDeleteMilestone: (milestoneId: string) => void
+  onToggleMilestone: (milestoneId: string) => Promise<void>
+  onAddMilestone: (goalId: string, title: string) => Promise<string | null>
+  onDeleteMilestone: (milestoneId: string) => Promise<void>
 }
 
 /**
@@ -49,20 +49,52 @@ export function GoalCard({
 }: GoalCardProps) {
   const [newMilestoneTitle, setNewMilestoneTitle] = useState("")
   const [milestoneError, setMilestoneError] = useState<string | null>(null)
+  const [isAddingMilestone, setIsAddingMilestone] = useState(false)
+  const [busyMilestoneId, setBusyMilestoneId] = useState<string | null>(null)
 
   const statusMeta = GOAL_STATUS_META[goal.status]
   const progress = getGoalProgress(goal.id, milestones)
 
-  function handleAddMilestoneSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleAddMilestoneSubmit(
+    event: React.FormEvent<HTMLFormElement>
+  ) {
     event.preventDefault()
+    if (isAddingMilestone) return
+
     const error = validateMilestoneTitle(newMilestoneTitle)
     if (error) {
       setMilestoneError(error)
       return
     }
-    onAddMilestone(goal.id, newMilestoneTitle.trim())
-    setNewMilestoneTitle("")
+
     setMilestoneError(null)
+    setIsAddingMilestone(true)
+    try {
+      const serverError = await onAddMilestone(
+        goal.id,
+        newMilestoneTitle.trim()
+      )
+      if (serverError) {
+        setMilestoneError(serverError)
+        return
+      }
+      setNewMilestoneTitle("")
+    } finally {
+      setIsAddingMilestone(false)
+    }
+  }
+
+  async function runMilestoneAction(
+    milestoneId: string,
+    action: () => Promise<void>
+  ) {
+    if (busyMilestoneId) return
+    setBusyMilestoneId(milestoneId)
+    try {
+      await action()
+    } finally {
+      setBusyMilestoneId(null)
+    }
   }
 
   return (
@@ -139,8 +171,11 @@ export function GoalCard({
                         <Checkbox
                           id={checkboxId}
                           checked={milestone.done}
+                          disabled={busyMilestoneId === milestone.id}
                           onCheckedChange={() =>
-                            onToggleMilestone(milestone.id)
+                            runMilestoneAction(milestone.id, () =>
+                              onToggleMilestone(milestone.id)
+                            )
                           }
                           aria-label={`Mark milestone "${milestone.title}" as ${milestone.done ? "incomplete" : "complete"}`}
                         />
@@ -162,7 +197,12 @@ export function GoalCard({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      onClick={() => onDeleteMilestone(milestone.id)}
+                      disabled={busyMilestoneId === milestone.id}
+                      onClick={() =>
+                        runMilestoneAction(milestone.id, () =>
+                          onDeleteMilestone(milestone.id)
+                        )
+                      }
                       className="size-11 shrink-0 rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                       aria-label={`Delete milestone "${milestone.title}"`}
                     >
@@ -195,10 +235,15 @@ export function GoalCard({
             <Button
               type="submit"
               variant="secondary"
+              disabled={isAddingMilestone}
               className="min-h-11 shrink-0 gap-1.5 rounded-xl px-3.5"
             >
-              <Plus className="size-4" />
-              <span>Add</span>
+              {isAddingMilestone ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Plus className="size-4" />
+              )}
+              <span>{isAddingMilestone ? "Adding..." : "Add"}</span>
             </Button>
           </div>
           {milestoneError && (

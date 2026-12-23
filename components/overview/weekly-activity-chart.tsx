@@ -13,6 +13,7 @@ import {
   YAxis,
 } from "recharts"
 import type { WeeklyActivityPoint } from "@/lib/types"
+import { DataErrorCard } from "@/components/shared/data-error-card"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -26,6 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 interface WeeklyActivityChartProps {
   data: WeeklyActivityPoint[]
+  error?: string | null
 }
 
 interface ChartTooltipProps {
@@ -66,7 +68,10 @@ function ChartTooltip({ active, payload }: ChartTooltipProps) {
 /**
  * 7-day focus activity bar chart powered by Recharts and theme CSS variables.
  */
-export function WeeklyActivityChart({ data }: WeeklyActivityChartProps) {
+export function WeeklyActivityChart({
+  data,
+  error = null,
+}: WeeklyActivityChartProps) {
   const mounted = useIsMounted()
 
   const totalMinutes = data.reduce((sum, day) => sum + day.minutes, 0)
@@ -82,9 +87,11 @@ export function WeeklyActivityChart({ data }: WeeklyActivityChartProps) {
           <span>Weekly Activity</span>
         </CardTitle>
         <CardDescription>
-          {hasActivity
-            ? `${totalMinutes} focus minutes in the last 7 days`
-            : "Focus minutes across the past 7 days"}
+          {error
+            ? "Unable to load weekly activity"
+            : hasActivity
+              ? `${totalMinutes} focus minutes in the last 7 days`
+              : "Focus minutes across the past 7 days"}
         </CardDescription>
         <CardAction>
           <Button
@@ -100,7 +107,11 @@ export function WeeklyActivityChart({ data }: WeeklyActivityChartProps) {
       </CardHeader>
 
       <CardContent className="pt-1">
-        {!hasActivity ? (
+        {error ? (
+          <div className="flex h-60 flex-col">
+            <DataErrorCard compact description={error} />
+          </div>
+        ) : !hasActivity ? (
           <div className="flex h-60 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border p-6 text-center">
             <p className="text-sm text-muted-foreground">
               No focus minutes recorded this week yet. Complete a session to see your trend.

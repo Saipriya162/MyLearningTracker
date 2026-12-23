@@ -21,9 +21,9 @@ import {
   logFocusSessionAction,
 } from "@/app/focus/actions"
 import { useEconomy } from "@/components/companion/economy-provider"
+import { useProfile } from "@/components/profile/profile-provider"
 import { playCompletionChime } from "@/lib/focus-sound"
 import {
-  DEFAULT_TIMER_DURATIONS,
   TIMER_MODE_META,
   formatCountdown,
   getNextTimerMode,
@@ -73,15 +73,11 @@ export function FocusTimerProvider({
   children,
 }: FocusTimerProviderProps) {
   const { awardFocusSession } = useEconomy()
+  const { timerSettings: settings, saveTimerSettings } = useProfile()
   const [mode, setMode] = useState<FocusSessionType>("focus")
   const [status, setStatus] = useState<FocusTimerStatus>("idle")
-  const [settings, setSettings] = useState<FocusTimerSettings>({
-    durations: DEFAULT_TIMER_DURATIONS,
-    autoSwitch: true,
-    soundEnabled: true,
-  })
   const [remainingSeconds, setRemainingSeconds] = useState<number>(
-    DEFAULT_TIMER_DURATIONS.focus * 60
+    settings.durations.focus * 60
   )
   const [topics, setTopics] = useState<Topic[]>(initialTopics)
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(
@@ -292,13 +288,16 @@ export function FocusTimerProvider({
 
   const start = useCallback(() => {
     completingRef.current = false
+    const secondsToRun =
+      status === "idle" ? settings.durations[mode] * 60 : remainingSeconds
     if (status === "idle") {
       startedAtMsRef.current = Date.now()
+      setRemainingSeconds(secondsToRun)
     }
-    endTimeMsRef.current = Date.now() + remainingSeconds * 1000
+    endTimeMsRef.current = Date.now() + secondsToRun * 1000
     setLastCompletedMessage(null)
     setStatus("running")
-  }, [status, remainingSeconds])
+  }, [status, remainingSeconds, settings.durations, mode])
 
   const pause = useCallback(() => {
     const exactRemaining =
@@ -334,12 +333,12 @@ export function FocusTimerProvider({
 
   const updateSettings = useCallback(
     (nextSettings: FocusTimerSettings) => {
-      setSettings(nextSettings)
       if (status === "idle") {
         setRemainingSeconds(nextSettings.durations[mode] * 60)
       }
+      void saveTimerSettings(nextSettings)
     },
-    [status, mode]
+    [status, mode, saveTimerSettings]
   )
 
   const dismissCompletedMessage = useCallback(() => {
@@ -351,13 +350,15 @@ export function FocusTimerProvider({
   }, [])
 
   const totalSecondsForMode = settings.durations[mode] * 60
+  const displayedRemainingSeconds =
+    status === "idle" ? totalSecondsForMode : remainingSeconds
 
   return (
     <FocusTimerContext.Provider
       value={{
         mode,
         status,
-        remainingSeconds,
+        remainingSeconds: displayedRemainingSeconds,
         totalSecondsForMode,
         settings,
         selectedTopicId,

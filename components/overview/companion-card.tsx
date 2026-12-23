@@ -3,11 +3,12 @@
 import Link from "next/link"
 import { ArrowRight, Coins, Play, Sparkles, UserPlus } from "lucide-react"
 import type { Companion, CompanionMood, FutureGoal } from "@/lib/types"
-import { COMPANION_MOOD_COPY } from "@/lib/companion"
+import { COMPANION_MOOD_COPY, getLevelProgress } from "@/lib/companion"
 import { useEconomy } from "@/components/companion/economy-provider"
 import { PersonalAvatar } from "@/components/companion/personal-avatar"
 import { useFocusTimer } from "@/components/focus/focus-timer-provider"
 import { useProfile } from "@/components/profile/profile-provider"
+import { DataErrorCard } from "@/components/shared/data-error-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -25,19 +26,48 @@ interface CompanionCardProps {
   companion: Companion | null
   mood: CompanionMood
   futureGoal: FutureGoal | null
+  error?: string | null
+  futureGoalsError?: string | null
 }
 
 /**
  * Displays the user's finalized personal avatar, live level/XP bar, coins, and primary future goal.
  */
 export function CompanionCard({
-  companion: fallbackCompanion,
+  companion: initialCompanion,
   mood,
-  futureGoal: fallbackFutureGoal,
+  futureGoal: initialFutureGoal,
+  error = null,
+  futureGoalsError = null,
 }: CompanionCardProps) {
   const { mode: timerMode, status: timerStatus } = useFocusTimer()
   const { profile, isAvatarFinalized, isHydrated } = useProfile()
-  const { companion: liveCompanion, levelProgress, futureGoals } = useEconomy()
+  const {
+    companion: liveCompanion,
+    futureGoals,
+    isLoading: isEconomyLoading,
+    loadError: economyLoadError,
+    retryLoad,
+  } = useEconomy()
+
+  if (error) {
+    return (
+      <Card className="rounded-2xl p-6 shadow-sm [--card-spacing:0px]">
+        <CardHeader className="pb-4">
+          <CardTitle className="flex items-center gap-2 text-base font-semibold">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-accent/15 text-accent">
+              <Sparkles className="size-4" />
+            </span>
+            <span>Companion</span>
+          </CardTitle>
+          <CardDescription>Level, mood, and coins</CardDescription>
+        </CardHeader>
+        <CardContent className="pt-1">
+          <DataErrorCard compact description={error} />
+        </CardContent>
+      </Card>
+    )
+  }
 
   if (!isHydrated) {
     return (
@@ -49,6 +79,64 @@ export function CompanionCard({
         <CardContent className="space-y-4">
           <Skeleton className="h-24 w-full rounded-xl" />
           <Skeleton className="h-16 w-full rounded-xl" />
+        </CardContent>
+      </Card>
+    )
+  }
+
+  const hasLiveCompanion = !isEconomyLoading && liveCompanion.id !== ""
+  const activeCompanion = hasLiveCompanion ? liveCompanion : initialCompanion
+
+  if (!activeCompanion && economyLoadError) {
+    return (
+      <Card className="rounded-2xl p-6 shadow-sm [--card-spacing:0px]">
+        <CardHeader className="pb-4">
+          <CardTitle className="flex items-center gap-2 text-base font-semibold">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-accent/15 text-accent">
+              <Sparkles className="size-4" />
+            </span>
+            <span>Companion</span>
+          </CardTitle>
+          <CardDescription>Level, mood, and coins</CardDescription>
+        </CardHeader>
+        <CardContent className="pt-1">
+          <DataErrorCard
+            compact
+            description={economyLoadError}
+            onRetry={retryLoad}
+          />
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (!activeCompanion) {
+    return (
+      <Card className="rounded-2xl p-6 shadow-sm [--card-spacing:0px]">
+        <CardHeader className="pb-4">
+          <CardTitle className="flex items-center gap-2 text-base font-semibold">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-accent/15 text-accent">
+              <Sparkles className="size-4" />
+            </span>
+            <span>Companion</span>
+          </CardTitle>
+          <CardDescription>Not set up yet</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-1 flex-col justify-between gap-4 pt-1">
+          <div className="rounded-2xl border border-dashed border-border bg-muted/40 p-4">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Your learning companion isn&apos;t initialized yet. Visit your
+              profile to get started.
+            </p>
+          </div>
+          <Button
+            nativeButton={false}
+            className="min-h-11 w-full gap-2 rounded-xl"
+            render={<Link href="/profile" />}
+          >
+            <Sparkles className="size-4" />
+            <span>Open profile</span>
+          </Button>
         </CardContent>
       </Card>
     )
@@ -92,9 +180,12 @@ export function CompanionCard({
     timerStatus === "running" && timerMode === "long_break" ? "sleepy" : mood
 
   const moodCopy = COMPANION_MOOD_COPY[effectiveMood]
-  const activeCompanion = liveCompanion ?? fallbackCompanion
-  const primaryGoal = futureGoals[0] ?? fallbackFutureGoal
-  const coins = activeCompanion?.coins ?? 0
+  const levelProgress = getLevelProgress(activeCompanion.xp)
+  const primaryGoal =
+    hasLiveCompanion && futureGoals.length > 0
+      ? futureGoals[0]
+      : initialFutureGoal
+  const coins = activeCompanion.coins
   const goalPercent =
     primaryGoal && primaryGoal.coinTarget > 0
       ? Math.min(
@@ -190,7 +281,7 @@ export function CompanionCard({
             <Progress value={levelProgress.percent} className="gap-0" />
           </div>
 
-          {primaryGoal && (
+          {primaryGoal ? (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="truncate text-muted-foreground">
@@ -202,7 +293,11 @@ export function CompanionCard({
               </div>
               <Progress value={goalPercent} className="gap-0" />
             </div>
-          )}
+          ) : futureGoalsError ? (
+            <p className="text-xs text-destructive" role="alert">
+              {futureGoalsError}
+            </p>
+          ) : null}
         </div>
 
         <Button

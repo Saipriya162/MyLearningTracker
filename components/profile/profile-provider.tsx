@@ -5,123 +5,163 @@ import {
   createContext,
   useCallback,
   useContext,
-  useSyncExternalStore,
+  useEffect,
+  useState,
 } from "react"
-import type { AvatarPresetId, UserProfile } from "@/lib/types"
+import type { AvatarPresetId, FocusTimerSettings, UserProfile } from "@/lib/types"
+import { DEFAULT_TIMER_DURATIONS } from "@/lib/focus-timer"
 import {
-  INITIAL_USER_PROFILE,
-  PROFILE_STORAGE_KEY,
-  loadStoredProfile,
-  saveStoredProfile,
-} from "@/lib/avatar"
+  finalizeProfileAvatarAction,
+  loadProfileAndSettingsAction,
+  updateTimerSettingsAction,
+} from "@/app/profile/actions"
+
+const EMPTY_PROFILE: UserProfile = {
+  id: "",
+  displayName: "",
+  email: "",
+  avatarConfig: null,
+}
+
+const DEFAULT_TIMER_SETTINGS: FocusTimerSettings = {
+  durations: DEFAULT_TIMER_DURATIONS,
+  autoSwitch: true,
+  soundEnabled: true,
+}
 
 interface ProfileContextValue {
   profile: UserProfile
+  timerSettings: FocusTimerSettings
   isAvatarFinalized: boolean
   isHydrated: boolean
+  isLoading: boolean
+  loadError: string | null
+  retryLoadProfile: () => void
   finalizeProfileAvatar: (
     displayName: string,
     presetId: AvatarPresetId,
     avatarName?: string
-  ) => void
+  ) => Promise<string | null>
+  saveTimerSettings: (
+    nextSettings: FocusTimerSettings
+  ) => Promise<string | null>
 }
 
 const ProfileContext = createContext<ProfileContextValue | null>(null)
 
-const listeners = new Set<() => void>()
-let cachedRaw: string | null | undefined
-let cachedProfile: UserProfile = INITIAL_USER_PROFILE
-
-function emitChange() {
-  for (const listener of listeners) {
-    listener()
-  }
-}
-
-function subscribeProfile(listener: () => void): () => void {
-  listeners.add(listener)
-
-  function handleStorage(event: StorageEvent) {
-    if (event.key === PROFILE_STORAGE_KEY) {
-      cachedRaw = undefined
-      emitChange()
-    }
-  }
-
-  window.addEventListener("storage", handleStorage)
-  return () => {
-    listeners.delete(listener)
-    window.removeEventListener("storage", handleStorage)
-  }
-}
-
-function getClientSnapshot(): UserProfile {
-  if (typeof window === "undefined") {
-    return INITIAL_USER_PROFILE
-  }
-
-  try {
-    const raw = window.localStorage.getItem(PROFILE_STORAGE_KEY)
-    if (raw === cachedRaw) {
-      return cachedProfile
-    }
-    cachedRaw = raw
-    cachedProfile = loadStoredProfile() ?? INITIAL_USER_PROFILE
-    return cachedProfile
-  } catch {
-    return INITIAL_USER_PROFILE
-  }
-}
-
-function getServerSnapshot(): UserProfile {
-  return INITIAL_USER_PROFILE
-}
-
-const emptySubscribe = () => () => {}
-
 /**
- * Provides user profile state and enforces permanent one-time avatar finalization.
+ * Provides Supabase-backed profile, permanent avatar lock, and Focus Timer settings.
  */
 export function ProfileProvider({ children }: { children: React.ReactNode }) {
-  const profile = useSyncExternalStore(
-    subscribeProfile,
-    getClientSnapshot,
-    getServerSnapshot
+  const [profile, setProfile] = useState<UserProfile>(EMPTY_PROFILE)
+  const [timerSettings, setTimerSettings] = useState<FocusTimerSettings>(
+    DEFAULT_TIMER_SETTINGS
   )
-  const isHydrated = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  )
+  const [isLoading, setIsLoading] = useState(true)
+  const [isHydrated, setIsHydrated] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+
+    loadProfileAndSettingsAction()
+      .then((result) => {
+        if (!active) return
+        if (result.error !== null) {
+          setLoadError(result.error)
+          return
+        }
+        setProfile(result.data.profile)
+        setTimerSettings(result.data.timerSettings)
+        setLoadError(null)
+      })
+      .catch(() => {
+        if (!active) return
+        setLoadError(
+          "Could not load your profile right now. Please try again."
+        )
+      })
+      .finally(() => {
+        if (!active) return
+        setIsLoading(false)
+        setIsHydrated(true)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const retryLoadProfile = useCallback(() => {
+    setIsLoading(true)
+    setLoadError(null)
+
+    loadProfileAndSettingsAction()
+      .then((result) => {
+        if (result.error !== null) {
+          setLoadError(result.error)
+          return
+        }
+        setProfile(result.data.profile)
+        setTimerSettings(result.data.timerSettings)
+        setLoadError(null)
+      })
+      .catch(() => {
+        setLoadError(
+          "Could not load your profile right now. Please try again."
+        )
+      })
+      .finally(() => {
+        setIsLoading(false)
+        setIsHydrated(true)
+      })
+  }, [])
 
   const finalizeProfileAvatar = useCallback(
-    (
+    async (
       displayName: string,
       presetId: AvatarPresetId,
       avatarName?: string
-    ) => {
-      const current = getClientSnapshot()
-      // Once finalized, the avatar stays permanent and cannot be overwritten.
-      if (current.avatarConfig?.finalized) {
-        return
+    ): Promise<string | null> => {
+      if (profile.avatarConfig?.finalized) {
+        return null
       }
 
-      const trimmedDisplayName = displayName.trim()
-      const resolvedAvatarName = avatarName?.trim() || trimmedDisplayName
-
-      const nextProfile: UserProfile = {
-        ...current,
-        displayName: trimmedDisplayName,
-        avatarConfig: {
+      try {
+        const result = await finalizeProfileAvatarAction({
+          displayName,
           presetId,
-          avatarName: resolvedAvatarName,
-          finalized: true,
-        },
-      }
+          avatarName,
+        })
 
-      saveStoredProfile(nextProfile)
-      cachedRaw = undefined
-      emitChange()
+        if (result.error !== null) {
+          return result.error
+        }
+
+        setProfile(result.data.profile)
+        setTimerSettings(result.data.timerSettings)
+        setLoadError(null)
+        return null
+      } catch {
+        return "Could not save your avatar choice right now. Please try again."
+      }
+    },
+    [profile.avatarConfig?.finalized]
+  )
+
+  const saveTimerSettings = useCallback(
+    async (nextSettings: FocusTimerSettings): Promise<string | null> => {
+      try {
+        const result = await updateTimerSettingsAction(nextSettings)
+        if (result.error !== null) {
+          return result.error
+        }
+
+        setTimerSettings(result.data)
+        return null
+      } catch {
+        return "Could not save your timer preferences right now. Please try again."
+      }
     },
     []
   )
@@ -130,9 +170,14 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
     <ProfileContext.Provider
       value={{
         profile,
+        timerSettings,
         isAvatarFinalized: Boolean(profile.avatarConfig?.finalized),
         isHydrated,
+        isLoading,
+        loadError,
+        retryLoadProfile,
         finalizeProfileAvatar,
+        saveTimerSettings,
       }}
     >
       {children}

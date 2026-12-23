@@ -1,25 +1,17 @@
-import {
-  MOCK_ACHIEVEMENTS,
-  MOCK_FOCUS_SESSIONS,
-  MOCK_TOPICS,
-} from "@/lib/mock-data"
-import { getAnalyticsSummary } from "@/lib/analytics"
-import { OVERVIEW_TODAY_DATE, getStreakSummary } from "@/lib/overview"
+import { Suspense } from "react"
+import { redirect } from "next/navigation"
+import { getProfilePageStats } from "@/lib/data/profile"
+import ProfileLoading from "@/app/profile/loading"
 import { AvatarCreator } from "@/components/profile/avatar-creator"
 import { ProfileStats } from "@/components/profile/profile-stats"
+import { DataErrorCard } from "@/components/shared/data-error-card"
 
-export default function ProfilePage() {
-  const analyticsSummary = getAnalyticsSummary(MOCK_FOCUS_SESSIONS)
-  const streakSummary = getStreakSummary(
-    MOCK_FOCUS_SESSIONS,
-    OVERVIEW_TODAY_DATE
-  )
-  const completedTopics = MOCK_TOPICS.filter(
-    (topic) => topic.status === "completed"
-  ).length
-  const unlockedAchievements = MOCK_ACHIEVEMENTS.filter(
-    (ach) => ach.unlockedAt !== null
-  ).length
+async function ProfileDataLoader() {
+  const statsResult = await getProfilePageStats()
+
+  if (statsResult.code === "unauthenticated") {
+    redirect("/login?next=/profile")
+  }
 
   return (
     <div className="space-y-8">
@@ -35,13 +27,28 @@ export default function ProfilePage() {
 
       <AvatarCreator />
 
-      <ProfileStats
-        totalFocusHours={analyticsSummary.totalHours}
-        currentStreak={streakSummary.currentStreak}
-        completedTopics={completedTopics}
-        unlockedAchievements={unlockedAchievements}
-        totalAchievements={MOCK_ACHIEVEMENTS.length}
-      />
+      {statsResult.error !== null ? (
+        <DataErrorCard
+          title="Could not load your learning stats"
+          description={statsResult.error}
+        />
+      ) : (
+        <ProfileStats
+          totalFocusHours={statsResult.data.totalFocusHours}
+          currentStreak={statsResult.data.currentStreak}
+          completedTopics={statsResult.data.completedTopics}
+          unlockedAchievements={statsResult.data.unlockedAchievements}
+          totalAchievements={statsResult.data.totalAchievements}
+        />
+      )}
     </div>
+  )
+}
+
+export default function ProfilePage() {
+  return (
+    <Suspense fallback={<ProfileLoading />}>
+      <ProfileDataLoader />
+    </Suspense>
   )
 }

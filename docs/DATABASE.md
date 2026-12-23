@@ -2,16 +2,20 @@
 
 My Learning Tracker uses Supabase (PostgreSQL) with **Row Level Security (RLS)** enabled on every table so each user can only access their own records.
 
-The migration file lives at:
+The migration files live at:
 - `supabase/migrations/20261222012300_initial_schema.sql`
+- `supabase/migrations/20261222211500_seed_achievements.sql` *(seeds the 6 shared badges in `public.achievements`)*
+- `supabase/migrations/20261222212500_profile_avatar_and_timer_settings.sql` *(adds avatar choice and Focus Timer preferences columns to `public.profiles`)*
 
-## How to Apply the Migration
+## How to Apply the Migrations
 
 1. Open your project in the **Supabase Dashboard**.
 2. Go to **SQL Editor** → **New query**.
 3. Copy the entire contents of `supabase/migrations/20261222012300_initial_schema.sql` and paste it into the editor.
 4. Click **Run**. The script is wrapped in a transaction (`begin; ... commit;`), so either everything applies cleanly or nothing is partially created.
 5. Verify under **Table Editor** that all 13 tables appear and each shows the **RLS enabled** badge.
+6. Run a **New query** with the contents of `supabase/migrations/20261222211500_seed_achievements.sql` to populate the 6 badge rows in `public.achievements`. It is safe to re-run and will not reset any user's `user_achievements` unlock timestamps.
+7. Run a **New query** with the contents of `supabase/migrations/20261222212500_profile_avatar_and_timer_settings.sql` to add avatar and timer preference columns to `public.profiles`. It is safe to re-run.
 
 *(If you already signed up a test account before running the migration, the signup trigger only fires for new signups. For any existing test user, either create a new account or manually insert a matching row into `public.profiles` and `public.companion`.)*
 
@@ -50,6 +54,14 @@ Stores public user details linked 1-to-1 with `auth.users`.
 | `id` | `uuid` | PK, FK → `auth.users(id)` `ON DELETE CASCADE` | Same UUID as the user's Supabase Auth ID |
 | `display_name` | `text` | `NOT NULL`, length `1..80` | Filled automatically on signup |
 | `avatar_url` | `text` | nullable | Optional profile image URL |
+| `avatar_preset_id` | `text` | nullable, CHECK: `'boy-hoodie'`, `'boy-glasses'`, `'girl-sweater'`, `'girl-headphones'` | Chosen companion/user avatar preset |
+| `avatar_name` | `text` | nullable, length `1..40` | Optional custom avatar name |
+| `avatar_finalized` | `boolean` | `NOT NULL DEFAULT false` | Permanent one-time avatar lock flag |
+| `focus_minutes` | `integer` | `NOT NULL DEFAULT 25`, CHECK: `1..180` | Focus block duration preference |
+| `short_break_minutes` | `integer` | `NOT NULL DEFAULT 5`, CHECK: `1..180` | Short break duration preference |
+| `long_break_minutes` | `integer` | `NOT NULL DEFAULT 20`, CHECK: `1..180` | Long/sleep break duration preference |
+| `timer_auto_switch` | `boolean` | `NOT NULL DEFAULT true` | Auto-advance timer modes |
+| `timer_sound_enabled` | `boolean` | `NOT NULL DEFAULT true` | Play chime on timer completion |
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | Account creation time |
 
 ### 2. `public.topics`

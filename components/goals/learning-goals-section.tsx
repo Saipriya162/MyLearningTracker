@@ -1,14 +1,22 @@
 "use client"
 
 import { useState } from "react"
-import { Plus, Target } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { AlertCircle, Loader2, Plus, RefreshCw, Target, X } from "lucide-react"
 import type { Goal, GoalStatus, Milestone } from "@/lib/types"
 import {
   GOAL_STATUS_META,
   GOAL_STATUS_ORDER,
   type GoalFilterValue,
 } from "@/lib/goals"
-import { MOCK_USER_ID } from "@/lib/mock-data"
+import {
+  createGoalAction,
+  createMilestoneAction,
+  deleteGoalAction,
+  deleteMilestoneAction,
+  toggleMilestoneAction,
+  updateGoalAction,
+} from "@/app/goals/actions"
 import { GoalCard } from "@/components/goals/goal-card"
 import { GoalFormDialog } from "@/components/goals/goal-form-dialog"
 import { Button } from "@/components/ui/button"
@@ -26,6 +34,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 interface LearningGoalsSectionProps {
   initialGoals: Goal[]
   initialMilestones: Milestone[]
+  initialError?: string | null
 }
 
 const FILTER_OPTIONS: GoalFilterValue[] = ["all", ...GOAL_STATUS_ORDER]
@@ -43,7 +52,9 @@ function isGoalFilterValue(value: unknown): value is GoalFilterValue {
 export function LearningGoalsSection({
   initialGoals,
   initialMilestones,
+  initialError = null,
 }: LearningGoalsSectionProps) {
+  const router = useRouter()
   const [goals, setGoals] = useState<Goal[]>(initialGoals)
   const [milestones, setMilestones] = useState<Milestone[]>(initialMilestones)
   const [activeFilter, setActiveFilter] = useState<GoalFilterValue>("all")
@@ -52,6 +63,9 @@ export function LearningGoalsSection({
   const [formSessionKey, setFormSessionKey] = useState(0)
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null)
   const [deletingGoal, setDeletingGoal] = useState<Goal | null>(null)
+  const [isDeletingGoal, setIsDeletingGoal] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const filteredGoals =
     activeFilter === "all"
@@ -75,67 +89,91 @@ export function LearningGoalsSection({
     setFormOpen(true)
   }
 
-  function handleSaveGoal(
+  async function handleSaveGoal(
     data: { title: string; targetDate: string; status: GoalStatus },
     existingGoalId?: string
-  ) {
+  ): Promise<string | null> {
+    setActionError(null)
     if (existingGoalId) {
+      const result = await updateGoalAction(existingGoalId, data)
+      if (result.error || !result.data) {
+        return result.error ?? "Could not update this learning goal."
+      }
+      const updated = result.data
       setGoals((prev) =>
-        prev.map((goal) =>
-          goal.id === existingGoalId
-            ? {
-                ...goal,
-                title: data.title,
-                targetDate: data.targetDate,
-                status: data.status,
-              }
-            : goal
-        )
+        prev.map((goal) => (goal.id === existingGoalId ? updated : goal))
       )
+      return null
+    }
+
+    const result = await createGoalAction(data)
+    if (result.error || !result.data) {
+      return result.error ?? "Could not create this learning goal."
+    }
+    const created = result.data
+    setGoals((prev) => [created, ...prev])
+    return null
+  }
+
+  async function handleConfirmDeleteGoal() {
+    if (!deletingGoal || isDeletingGoal) return
+    setDeleteError(null)
+    setIsDeletingGoal(true)
+    try {
+      const targetId = deletingGoal.id
+      const result = await deleteGoalAction(targetId)
+      if (result.error) {
+        setDeleteError(result.error)
+        return
+      }
+      setGoals((prev) => prev.filter((goal) => goal.id !== targetId))
+      setMilestones((prev) =>
+        prev.filter((milestone) => milestone.goalId !== targetId)
+      )
+      setDeletingGoal(null)
+    } finally {
+      setIsDeletingGoal(false)
+    }
+  }
+
+  async function handleToggleMilestone(milestoneId: string): Promise<void> {
+    const target = milestones.find((milestone) => milestone.id === milestoneId)
+    if (!target) return
+    setActionError(null)
+    const result = await toggleMilestoneAction(milestoneId, !target.done)
+    if (result.error || !result.data) {
+      setActionError(result.error ?? "Could not update this milestone.")
       return
     }
-
-    const newGoal: Goal = {
-      id: `goal-${Date.now()}`,
-      userId: MOCK_USER_ID,
-      title: data.title,
-      targetDate: data.targetDate,
-      status: data.status,
-    }
-    setGoals((prev) => [newGoal, ...prev])
-  }
-
-  function handleConfirmDeleteGoal() {
-    if (!deletingGoal) return
-    const targetId = deletingGoal.id
-    setGoals((prev) => prev.filter((goal) => goal.id !== targetId))
-    setMilestones((prev) =>
-      prev.filter((milestone) => milestone.goalId !== targetId)
-    )
-    setDeletingGoal(null)
-  }
-
-  function handleToggleMilestone(milestoneId: string) {
+    const updated = result.data
     setMilestones((prev) =>
       prev.map((milestone) =>
-        milestone.id === milestoneId
-          ? { ...milestone, done: !milestone.done }
-          : milestone
+        milestone.id === milestoneId ? updated : milestone
       )
     )
   }
 
-  function handleAddMilestone(goalId: string, title: string) {
-    const newMilestone: Milestone = {
-      id: `milestone-${Date.now()}`,
-      goalId,
-      title,
-      done: false,
+  async function handleAddMilestone(
+    goalId: string,
+    title: string
+  ): Promise<string | null> {
+    setActionError(null)
+    const result = await createMilestoneAction(goalId, title)
+    if (result.error || !result.data) {
+      return result.error ?? "Could not add this milestone."
     }
-    setMilestones((prev) => [...prev, newMilestone])
+    const created = result.data
+    setMilestones((prev) => [...prev, created])
+    return null
   }
 
-  function handleDeleteMilestone(milestoneId: string) {
+  async function handleDeleteMilestone(milestoneId: string): Promise<void> {
+    setActionError(null)
+    const result = await deleteMilestoneAction(milestoneId)
+    if (result.error) {
+      setActionError(result.error)
+      return
+    }
     setMilestones((prev) =>
       prev.filter((milestone) => milestone.id !== milestoneId)
     )
@@ -184,7 +222,51 @@ export function LearningGoalsSection({
         </Button>
       </div>
 
-      {filteredGoals.length === 0 ? (
+      {actionError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs text-destructive"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="size-4 shrink-0" />
+            <span>{actionError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10"
+            aria-label="Dismiss error"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      )}
+
+      {initialError && goals.length === 0 ? (
+        <Card className="rounded-2xl p-6 shadow-sm [--card-spacing:0px]">
+          <CardContent className="flex flex-col items-center justify-center gap-4 py-10 text-center">
+            <span className="flex size-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+              <AlertCircle className="size-6" />
+            </span>
+            <div className="space-y-1">
+              <h2 className="font-heading text-lg font-semibold text-foreground">
+                Could not load your learning goals
+              </h2>
+              <p className="max-w-md text-sm text-muted-foreground">
+                {initialError}
+              </p>
+            </div>
+            <Button
+              type="button"
+              onClick={() => router.refresh()}
+              className="min-h-11 gap-2 rounded-xl px-4"
+            >
+              <RefreshCw className="size-4" />
+              <span>Try again</span>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : filteredGoals.length === 0 ? (
         <Card className="rounded-2xl p-6 shadow-sm [--card-spacing:0px]">
           <CardContent className="flex flex-col items-center justify-center gap-4 py-10 text-center">
             <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
@@ -259,7 +341,11 @@ export function LearningGoalsSection({
       <Dialog
         open={deletingGoal !== null}
         onOpenChange={(open) => {
-          if (!open) setDeletingGoal(null)
+          if (isDeletingGoal) return
+          if (!open) {
+            setDeleteError(null)
+            setDeletingGoal(null)
+          }
         }}
       >
         <DialogContent className="rounded-2xl p-6 sm:max-w-sm">
@@ -274,11 +360,25 @@ export function LearningGoalsSection({
             </DialogDescription>
           </DialogHeader>
 
+          {deleteError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              <span>{deleteError}</span>
+            </div>
+          )}
+
           <DialogFooter className="-mx-6 -mb-6 rounded-b-2xl px-6 py-4">
             <Button
               type="button"
               variant="outline"
-              onClick={() => setDeletingGoal(null)}
+              disabled={isDeletingGoal}
+              onClick={() => {
+                setDeleteError(null)
+                setDeletingGoal(null)
+              }}
               className="min-h-11 rounded-xl px-4"
             >
               Cancel
@@ -286,10 +386,12 @@ export function LearningGoalsSection({
             <Button
               type="button"
               variant="destructive"
+              disabled={isDeletingGoal}
               onClick={handleConfirmDeleteGoal}
-              className="min-h-11 rounded-xl px-4"
+              className="min-h-11 gap-2 rounded-xl px-4"
             >
-              Delete goal
+              {isDeletingGoal && <Loader2 className="size-4 animate-spin" />}
+              <span>{isDeletingGoal ? "Deleting..." : "Delete goal"}</span>
             </Button>
           </DialogFooter>
         </DialogContent>

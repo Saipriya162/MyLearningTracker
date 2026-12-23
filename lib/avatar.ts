@@ -4,7 +4,6 @@ import type {
   UserAvatarConfig,
   UserProfile,
 } from "@/lib/types"
-import { MOCK_USER_ID } from "@/lib/mock-data"
 
 export const PROFILE_STORAGE_KEY = "my-learning-tracker:user-profile:v2"
 
@@ -57,9 +56,9 @@ export function getAvatarImagePath(
 }
 
 export const INITIAL_USER_PROFILE: UserProfile = {
-  id: MOCK_USER_ID,
-  displayName: "Alex Rivera",
-  email: "alex@learningtracker.app",
+  id: "",
+  displayName: "",
+  email: "",
   avatarConfig: null,
 }
 
@@ -135,12 +134,9 @@ export function loadStoredProfile(): UserProfile | null {
     if (typeof record.displayName !== "string") return null
 
     return {
-      id: typeof record.id === "string" ? record.id : MOCK_USER_ID,
+      id: typeof record.id === "string" ? record.id : "",
       displayName: record.displayName,
-      email:
-        typeof record.email === "string"
-          ? record.email
-          : INITIAL_USER_PROFILE.email,
+      email: typeof record.email === "string" ? record.email : "",
       avatarConfig: parseAvatarConfig(record.avatarConfig, record.displayName),
     }
   } catch {

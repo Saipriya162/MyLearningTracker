@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { ArrowRight, CalendarDays, Flame, Trophy } from "lucide-react"
 import type { StreakSummary } from "@/lib/types"
+import { DataErrorCard } from "@/components/shared/data-error-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -14,12 +15,13 @@ import {
 
 interface StreakCardProps {
   summary: StreakSummary
+  error?: string | null
 }
 
 /**
  * Displays current and longest study streaks using the blue --streak theme token.
  */
-export function StreakCard({ summary }: StreakCardProps) {
+export function StreakCard({ summary, error = null }: StreakCardProps) {
   const hasStreak = summary.currentStreak > 0
 
   return (
@@ -32,18 +34,22 @@ export function StreakCard({ summary }: StreakCardProps) {
           <span>Study Streak</span>
         </CardTitle>
         <CardDescription>Consistency across the last 30 days</CardDescription>
-        <CardAction>
-          <Badge
-            variant="secondary"
-            className="bg-streak/15 text-streak"
-          >
-            {hasStreak ? "Active" : "Paused"}
-          </Badge>
-        </CardAction>
+        {!error && (
+          <CardAction>
+            <Badge
+              variant="secondary"
+              className="bg-streak/15 text-streak"
+            >
+              {hasStreak ? "Active" : "Paused"}
+            </Badge>
+          </CardAction>
+        )}
       </CardHeader>
 
       <CardContent className="flex flex-1 flex-col justify-between gap-5 pt-1">
-        {hasStreak ? (
+        {error ? (
+          <DataErrorCard compact description={error} />
+        ) : hasStreak ? (
           <>
             <div className="flex items-baseline gap-2">
               <span className="font-heading text-4xl font-semibold tracking-tight text-foreground tabular-nums">
@@ -81,18 +87,29 @@ export function StreakCard({ summary }: StreakCardProps) {
             <p className="text-sm text-muted-foreground">
               No active streak yet. Complete one focus session to ignite your streak.
             </p>
+            <Button
+              nativeButton={false}
+              variant="outline"
+              className="min-h-11 rounded-xl px-4"
+              render={<Link href="/planner" />}
+            >
+              <span>Start a focus session</span>
+              <ArrowRight className="size-4" />
+            </Button>
           </div>
         )}
 
-        <Button
-          nativeButton={false}
-          variant="ghost"
-          className="min-h-11 w-full justify-between rounded-xl px-3 text-sm text-muted-foreground hover:text-foreground"
-          render={<Link href="/streaks" />}
-        >
-          <span>View streak calendar</span>
-          <ArrowRight className="size-4" />
-        </Button>
+        {!error && (
+          <Button
+            nativeButton={false}
+            variant="ghost"
+            className="min-h-11 w-full justify-between rounded-xl px-3 text-sm text-muted-foreground hover:text-foreground"
+            render={<Link href="/streaks" />}
+          >
+            <span>View streak calendar</span>
+            <ArrowRight className="size-4" />
+          </Button>
+        )}
       </CardContent>
     </Card>
   )

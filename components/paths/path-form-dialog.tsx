@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useState } from "react"
+import { AlertCircle, Loader2 } from "lucide-react"
 import type { LearningPath } from "@/lib/types"
 import {
   type LearningPathFormErrors,
@@ -27,7 +28,7 @@ interface PathFormDialogProps {
   onSave: (
     data: { title: string; description: string },
     existingPathId?: string
-  ) => void
+  ) => Promise<string | null>
 }
 
 function getInitialValues(path: LearningPath | null): LearningPathFormValues {
@@ -47,24 +48,38 @@ function PathFormBody({
   onSave: (
     data: { title: string; description: string },
     existingPathId?: string
-  ) => void
+  ) => Promise<string | null>
 }) {
   const isEditing = path !== null
   const [values, setValues] = useState<LearningPathFormValues>(() =>
     getInitialValues(path)
   )
   const [errors, setErrors] = useState<LearningPathFormErrors>({})
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isSaving) return
+
     const validation = validateLearningPathForm(values)
     if (!validation.isValid || !validation.sanitized) {
       setErrors(validation.errors)
       return
     }
 
-    onSave(validation.sanitized, path?.id)
-    onClose()
+    setSubmitError(null)
+    setIsSaving(true)
+    try {
+      const error = await onSave(validation.sanitized, path?.id)
+      if (error) {
+        setSubmitError(error)
+        return
+      }
+      onClose()
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   return (
@@ -81,6 +96,16 @@ function PathFormBody({
       </DialogHeader>
 
       <div className="space-y-4">
+        {submitError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <span>{submitError}</span>
+          </div>
+        )}
+
         <div className="space-y-1.5">
           <label
             htmlFor="path-title"
@@ -137,13 +162,27 @@ function PathFormBody({
         <Button
           type="button"
           variant="outline"
+          disabled={isSaving}
           onClick={onClose}
           className="min-h-11 rounded-xl px-4"
         >
           Cancel
         </Button>
-        <Button type="submit" className="min-h-11 rounded-xl px-4">
-          {isEditing ? "Save changes" : "Create path"}
+        <Button
+          type="submit"
+          disabled={isSaving}
+          className="min-h-11 gap-2 rounded-xl px-4"
+        >
+          {isSaving && <Loader2 className="size-4 animate-spin" />}
+          <span>
+            {isSaving
+              ? isEditing
+                ? "Saving..."
+                : "Creating..."
+              : isEditing
+                ? "Save changes"
+                : "Create path"}
+          </span>
         </Button>
       </DialogFooter>
     </form>

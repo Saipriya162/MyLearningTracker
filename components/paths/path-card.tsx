@@ -5,6 +5,7 @@ import { useState } from "react"
 import {
   ArrowDown,
   ArrowUp,
+  Loader2,
   Pencil,
   Plus,
   Trash2,
@@ -31,10 +32,14 @@ interface PathCardProps {
   steps: PathStep[]
   onEditPath: (path: LearningPath) => void
   onDeletePath: (path: LearningPath) => void
-  onToggleStep: (stepId: string) => void
-  onAddStep: (pathId: string, title: string) => void
-  onMoveStep: (pathId: string, stepId: string, direction: "up" | "down") => void
-  onDeleteStep: (stepId: string) => void
+  onToggleStep: (stepId: string) => Promise<void>
+  onAddStep: (pathId: string, title: string) => Promise<string | null>
+  onMoveStep: (
+    pathId: string,
+    stepId: string,
+    direction: "up" | "down"
+  ) => Promise<void>
+  onDeleteStep: (stepId: string) => Promise<void>
 }
 
 /**
@@ -52,21 +57,45 @@ export function PathCard({
 }: PathCardProps) {
   const [newStepTitle, setNewStepTitle] = useState("")
   const [stepError, setStepError] = useState<string | null>(null)
+  const [isAddingStep, setIsAddingStep] = useState(false)
+  const [busyStepId, setBusyStepId] = useState<string | null>(null)
 
   const progress = getPathProgress(path.id, steps)
   const isComplete =
     progress.totalSteps > 0 && progress.completedSteps === progress.totalSteps
 
-  function handleAddStepSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleAddStepSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isAddingStep) return
+
     const error = validatePathStepTitle(newStepTitle)
     if (error) {
       setStepError(error)
       return
     }
-    onAddStep(path.id, newStepTitle.trim())
-    setNewStepTitle("")
+
     setStepError(null)
+    setIsAddingStep(true)
+    try {
+      const serverError = await onAddStep(path.id, newStepTitle.trim())
+      if (serverError) {
+        setStepError(serverError)
+        return
+      }
+      setNewStepTitle("")
+    } finally {
+      setIsAddingStep(false)
+    }
+  }
+
+  async function runStepAction(stepId: string, action: () => Promise<void>) {
+    if (busyStepId) return
+    setBusyStepId(stepId)
+    try {
+      await action()
+    } finally {
+      setBusyStepId(null)
+    }
   }
 
   return (
@@ -137,7 +166,10 @@ export function PathCard({
                         <Checkbox
                           id={checkboxId}
                           checked={step.completed}
-                          onCheckedChange={() => onToggleStep(step.id)}
+                          disabled={busyStepId === step.id}
+                          onCheckedChange={() =>
+                            runStepAction(step.id, () => onToggleStep(step.id))
+                          }
                           aria-label={`Mark step ${index + 1} (${step.title}) as ${step.completed ? "incomplete" : "complete"}`}
                         />
                       </label>
@@ -162,8 +194,12 @@ export function PathCard({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        disabled={isFirst}
-                        onClick={() => onMoveStep(path.id, step.id, "up")}
+                        disabled={isFirst || busyStepId === step.id}
+                        onClick={() =>
+                          runStepAction(step.id, () =>
+                            onMoveStep(path.id, step.id, "up")
+                          )
+                        }
                         className="size-11 rounded-xl text-muted-foreground hover:text-foreground"
                         aria-label={`Move "${step.title}" up`}
                       >
@@ -174,8 +210,12 @@ export function PathCard({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        disabled={isLast}
-                        onClick={() => onMoveStep(path.id, step.id, "down")}
+                        disabled={isLast || busyStepId === step.id}
+                        onClick={() =>
+                          runStepAction(step.id, () =>
+                            onMoveStep(path.id, step.id, "down")
+                          )
+                        }
                         className="size-11 rounded-xl text-muted-foreground hover:text-foreground"
                         aria-label={`Move "${step.title}" down`}
                       >
@@ -186,7 +226,10 @@ export function PathCard({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        onClick={() => onDeleteStep(step.id)}
+                        disabled={busyStepId === step.id}
+                        onClick={() =>
+                          runStepAction(step.id, () => onDeleteStep(step.id))
+                        }
                         className="size-11 rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         aria-label={`Delete step "${step.title}"`}
                       >
@@ -217,10 +260,15 @@ export function PathCard({
               <Button
                 type="submit"
                 variant="secondary"
+                disabled={isAddingStep}
                 className="min-h-11 shrink-0 gap-1.5 rounded-xl px-3.5"
               >
-                <Plus className="size-4" />
-                <span>Add</span>
+                {isAddingStep ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Plus className="size-4" />
+                )}
+                <span>{isAddingStep ? "Adding..." : "Add"}</span>
               </Button>
             </div>
             {stepError && (

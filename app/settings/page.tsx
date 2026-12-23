@@ -1,6 +1,15 @@
+import { Suspense } from "react"
+import { redirect } from "next/navigation"
+import { getCurrentAuthClaims } from "@/lib/supabase/auth"
+import SettingsLoading from "@/app/settings/loading"
 import { SettingsWorkspace } from "@/components/settings/settings-workspace"
 
-export default function SettingsPage() {
+async function SettingsAuthGate() {
+  const claims = await getCurrentAuthClaims()
+  if (!claims) {
+    redirect("/login?next=/settings")
+  }
+
   return (
     <div className="space-y-8">
       <section className="space-y-1">
@@ -14,5 +23,13 @@ export default function SettingsPage() {
 
       <SettingsWorkspace />
     </div>
+  )
+}
+
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={<SettingsLoading />}>
+      <SettingsAuthGate />
+    </Suspense>
   )
 }
