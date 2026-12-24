@@ -37,6 +37,11 @@ export const viewport: Viewport = {
   ],
 };
 
+const IS_DEV = process.env.NODE_ENV === "development";
+const WELCOME_SPLASH_PREPAINT_SCRIPT = IS_DEV
+  ? `(function(){try{var p=location.pathname;if(p==="/login"||p==="/signup"||p==="/offline"||p.indexOf("/auth/")===0)return;var force=new URLSearchParams(location.search).get("splash")==="1";if(!force){if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;if(window.sessionStorage.getItem("mlt-welcome-splash-seen")==="1")return;}var el=document.documentElement;el.setAttribute("data-welcome-splash","pending");setTimeout(function(){if(el.getAttribute("data-welcome-splash")==="pending")el.removeAttribute("data-welcome-splash");},5000);}catch(e){}})();`
+  : `(function(){try{var p=location.pathname;if(p==="/login"||p==="/signup"||p==="/offline"||p.indexOf("/auth/")===0)return;if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;if(window.sessionStorage.getItem("mlt-welcome-splash-seen")==="1")return;var el=document.documentElement;el.setAttribute("data-welcome-splash","pending");setTimeout(function(){if(el.getAttribute("data-welcome-splash")==="pending")el.removeAttribute("data-welcome-splash");},5000);}catch(e){}})();`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -44,6 +49,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{ __html: WELCOME_SPLASH_PREPAINT_SCRIPT }}
+        />
+      </head>
       <body className="min-h-full flex flex-col font-sans">
         <ThemeProvider
           attribute="class"

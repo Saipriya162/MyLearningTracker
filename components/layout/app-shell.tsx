@@ -17,6 +17,7 @@ import { ProfileProvider } from "@/components/profile/profile-provider"
 import { SidebarNav } from "@/components/layout/sidebar-nav"
 import { TopBar } from "@/components/layout/top-bar"
 import { MobileBottomNav } from "@/components/layout/mobile-nav"
+import { WelcomeSplash } from "@/components/layout/welcome-splash"
 
 interface AppShellProps {
   children: React.ReactNode
@@ -59,7 +60,11 @@ function AppShellInner({
         initialTransactions={initialTransactions}
       >
         <FocusTimerProvider initialSessions={initialSessions} topics={topics}>
-          <div className="flex min-h-screen bg-background text-foreground">
+          <WelcomeSplash />
+          <div
+            data-app-shell
+            className="flex min-h-screen bg-background text-foreground"
+          >
             <Suspense
               fallback={
                 <div className="hidden w-64 shrink-0 border-r border-sidebar-border bg-sidebar md:block" />

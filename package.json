@@ -1,7 +1,8 @@
 {
   "name": "my-learning-tracker",
   "version": "0.1.0",
-  "description": "A learning tracker with a virtual companion, focus timer, streaks and progress insights.""private": true,
+  "description": "A learning tracker with a virtual companion, focus timer, streaks and progress insights.",
+  "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",

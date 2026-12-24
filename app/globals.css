@@ -191,3 +191,12 @@
     @apply font-sans;
   }
 }
+
+html[data-welcome-splash="pending"] body {
+  background-color: #000000;
+  overflow: hidden;
+}
+
+html[data-welcome-splash="pending"] [data-app-shell] {
+  visibility: hidden;
+}
